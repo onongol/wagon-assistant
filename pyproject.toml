@@ -1,0 +1,39 @@
+[project]
+name = "app"
+version = "0.1.0"
+description = "Chat assistant for freight wagon inspectors."
+readme = "README.md"
+authors = [
+    { name = "onongol" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "chromadb>=1.5.9",
+    "docling>=2.155.0",
+    "gradio>=6.33.0",
+    "langchain>=1.5.2",
+    "langchain-google-genai>=4.5.4",
+    "langchain-ollama>=1.2.0",
+    "langgraph>=1.2.25",
+    "pydantic-settings>=2.16.3",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.0,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "RUF"]
+# Cyrillic is intended here (depot terms, Russian prompts); these rules flag
+# every Cyrillic word whose letters look Latin.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.pytest]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

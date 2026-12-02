@@ -1,0 +1,33 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Secrets
+.env
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+
+# Runtime data
+chroma_db/
+
+# Local data
+/data/
+
+# Local docs
+/docs/
+CLAUDE.md
+.claude/
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
