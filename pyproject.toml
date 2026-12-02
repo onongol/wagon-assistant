@@ -12,6 +12,7 @@ dependencies = [
     "docling>=2.155.0",
     "gradio>=6.33.0",
     "langchain>=1.5.2",
+    "langchain-core>=1.8.5",
     "langchain-google-genai>=4.5.4",
     "langchain-ollama>=1.2.0",
     "langgraph>=1.2.25",
@@ -30,7 +31,8 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.pytest]
 testpaths = ["tests"]
-addopts = ["--import-mode=importlib"]
+addopts = ["--import-mode=importlib", "-m", "not smoke"]
+markers = ["smoke: live calls to the model provider"]
 
 [dependency-groups]
 dev = [
