@@ -8,7 +8,6 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
-    "chromadb>=1.5.9",
     "docling>=2.155.0",
     "gradio>=6.33.0",
     "langchain>=1.5.2",
@@ -16,6 +15,8 @@ dependencies = [
     "langchain-google-genai>=4.5.4",
     "langchain-ollama>=1.2.0",
     "langgraph>=1.2.25",
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.3",
 ]
 
@@ -31,8 +32,11 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.pytest]
 testpaths = ["tests"]
-addopts = ["--import-mode=importlib", "-m", "not smoke"]
-markers = ["smoke: live calls to the model provider"]
+addopts = ["--import-mode=importlib", "-m", "not smoke and not integration"]
+markers = [
+    "smoke: live calls to the model provider",
+    "integration: needs the running database",
+]
 
 [dependency-groups]
 dev = [

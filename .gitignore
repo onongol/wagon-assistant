@@ -16,9 +16,6 @@ wheels/
 .pytest_cache/
 .ruff_cache/
 
-# Runtime data
-chroma_db/
-
 # Local data
 /data/
 
