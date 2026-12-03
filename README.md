@@ -6,7 +6,7 @@
 
 ```bash
 uv sync
-cp .env.example .env   # провайдер и модели
+cp .env.example .env   # провайдер, модели, пароль базы
 ```
 
 Для Ollama нужны модели из `.env`: `ollama pull qwen3.5:9b` и `ollama pull qwen3-embedding:4b`.
@@ -15,8 +15,29 @@ cp .env.example .env   # провайдер и модели
 
 PDF в репозиторий не входят: положите их в `data/docs/` под именами из `data/docs/documents.jsonl` (по строке на документ: `file` — файл, `source` — обозначение в ссылках).
 
+```bash
+make db       # база pgvector в Docker, порт 5433
+make ingest   # загрузка документов, несколько минут
+```
+
+Пароль базы задаётся в `.env` (`POSTGRES_PASSWORD`). Каждая загрузка полностью заменяет прежние данные в базе.
+
+Разобранные PDF сохраняются в `data/parsed/`, поэтому повторная загрузка не разбирает их заново. Для каждого PDF там два файла:
+
+- `.json` — из него строится индекс;
+- `.md` — копия для проверки глазами, её правки ни на что не влияют.
+
+Если изменился PDF или версия Docling, файл разбирается заново автоматически. Если изменились настройки разбора в коде, удалите `data/parsed/`.
+
+## Чат
+
+```bash
+make chat
+```
+
 ## Проверки
 
 ```bash
-uv run ruff check src
+uv run ruff check src tests
+uv run pytest
 ```
