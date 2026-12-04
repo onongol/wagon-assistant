@@ -1,5 +1,5 @@
 from langchain_core.documents import Document
-from pgvector import Vector
+from pgvector import HalfVector
 from pgvector.psycopg import register_vector
 from psycopg import sql
 from psycopg.rows import dict_row
@@ -37,7 +37,7 @@ def search_by_vector(
         register_vector(conn)
         with conn.cursor(row_factory=dict_row) as cur:
             rows = cur.execute(
-                query, {"vector": Vector(vector), "limit": limit}
+                query, {"vector": HalfVector(vector), "limit": limit}
             ).fetchall()
 
     return [

@@ -1,5 +1,5 @@
 from langchain_core.documents import Document
-from pgvector import Vector
+from pgvector import HalfVector
 from pgvector.psycopg import register_vector
 from psycopg import sql
 
@@ -30,7 +30,7 @@ def save_chunk(
         {
             "id": chunk.id,
             "content": chunk.page_content,
-            "embedding": Vector(vector),
+            "embedding": HalfVector(vector),
             **chunk.metadata,
         }
         for chunk, vector in zip(chunks, vectors, strict=True)
@@ -49,7 +49,7 @@ def save_chunk(
                     page integer NOT NULL,
                     page_end integer NOT NULL,
                     content text NOT NULL,
-                    embedding vector({}) NOT NULL
+                    embedding halfvec({}) NOT NULL
                 )
                 """
             ).format(table, sql.Literal(len(vectors[0])))
@@ -68,3 +68,8 @@ def save_chunk(
                 ).format(table),
                 rows,
             )
+        conn.execute(
+            sql.SQL(
+                "CREATE INDEX ON {} USING hnsw (embedding halfvec_cosine_ops)"
+            ).format(table)
+        )

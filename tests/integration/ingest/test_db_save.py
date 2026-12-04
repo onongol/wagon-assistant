@@ -56,6 +56,20 @@ def test_first_save_stores_every_field(settings, model):
     ]
 
 
+def test_save_creates_hnsw_index(settings, model):
+    save_chunk(settings, model, [make_chunk(0)], [[1.0, 0.0]])
+    with connect(settings) as conn:
+        indexes = conn.execute(
+            "SELECT pg_get_indexdef(indexrelid) FROM pg_index "
+            "WHERE indrelid = %s::regclass",
+            (table_name(model).as_string(conn),),
+        ).fetchall()
+    assert any(
+        "USING hnsw" in indexdef and "halfvec_cosine_ops" in indexdef
+        for (indexdef,) in indexes
+    )
+
+
 def test_second_save_replaces_rows_and_vector_size(settings, model):
     save_chunk(settings, model, [make_chunk(0), make_chunk(1)], [[1.0, 0.0]] * 2)
     save_chunk(settings, model, [make_chunk(2)], [[1.0, 0.0, 0.0]])
