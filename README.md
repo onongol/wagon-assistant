@@ -7,6 +7,7 @@
 ```bash
 uv sync
 cp .env.example .env   # провайдер, модели, пароль базы
+uv run nbstripout --install   # очищать outputs ноутбуков при коммите
 ```
 
 Для Ollama нужны модели из `.env`: `ollama pull qwen3.5:9b` и `ollama pull qwen3-embedding:4b`.
