@@ -5,9 +5,9 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
 from app.config import get_settings
-from app.db_config import get_database_settings
-from app.hybrid_search import hybrid_search
+from app.db.config import get_database_settings
 from app.llm import get_embeddings
+from app.search.hybrid import hybrid_search
 
 SEARCH_DOCS = (
     "Ищет фрагменты в нормативной документации по осмотру и ремонту вагонов. "

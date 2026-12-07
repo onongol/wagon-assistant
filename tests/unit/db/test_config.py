@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.db_config import DatabaseSettings
+from app.db.config import DatabaseSettings
 
 
 @pytest.fixture(autouse=True)

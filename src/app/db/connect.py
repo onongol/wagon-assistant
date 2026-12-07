@@ -3,7 +3,7 @@ import re
 import psycopg
 from psycopg import sql
 
-from app.db_config import DatabaseSettings
+from app.db.config import DatabaseSettings
 
 
 def connect(settings: DatabaseSettings) -> psycopg.Connection:

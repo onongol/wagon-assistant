@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from langchain_core.documents import Document
 
-from app.db_config import DatabaseSettings
+from app.db.config import DatabaseSettings
 from app.ingest import pipeline
 from app.ingest.document import ListedDocument
 

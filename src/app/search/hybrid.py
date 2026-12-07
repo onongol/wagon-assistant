@@ -1,9 +1,9 @@
 from langchain_core.documents import Document
 
-from app.db_config import DatabaseSettings
-from app.rrf import rrf
-from app.text_search import search_by_text
-from app.vector_search import search_by_vector
+from app.db.config import DatabaseSettings
+from app.search.rrf import rrf
+from app.search.text import search_by_text
+from app.search.vector import search_by_vector
 
 CANDIDATES = 20
 MIN_MATCH = 0.5

@@ -3,8 +3,8 @@ from pgvector import HalfVector
 from pgvector.psycopg import register_vector
 from psycopg import sql
 
-from app.db_config import DatabaseSettings
-from app.db_connect import bm25_index_name, connect, table_name
+from app.db.config import DatabaseSettings
+from app.db.connect import bm25_index_name, connect, table_name
 
 
 def save_chunk(

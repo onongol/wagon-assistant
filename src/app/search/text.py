@@ -2,8 +2,8 @@ from langchain_core.documents import Document
 from psycopg import sql
 from psycopg.rows import dict_row
 
-from app.db_config import DatabaseSettings
-from app.db_connect import bm25_index_name, connect, table_name
+from app.db.config import DatabaseSettings
+from app.db.connect import bm25_index_name, connect, table_name
 
 
 def search_by_text(

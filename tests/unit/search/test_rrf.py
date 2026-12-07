@@ -1,7 +1,7 @@
 import pytest
 from langchain_core.documents import Document
 
-from app.rrf import RRF_K, rrf
+from app.search.rrf import RRF_K, rrf
 
 
 def chunk(chunk_id, **metadata):

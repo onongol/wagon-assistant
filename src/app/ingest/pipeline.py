@@ -2,8 +2,8 @@ import logging
 from pathlib import Path
 
 from app.config import get_settings
-from app.db_config import get_database_settings
-from app.db_connect import prepare_database
+from app.db.config import get_database_settings
+from app.db.connect import prepare_database
 from app.ingest.chunk import chunk_document
 from app.ingest.db_save import save_chunk
 from app.ingest.document import load_documents

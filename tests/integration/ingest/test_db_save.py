@@ -5,7 +5,7 @@ import pytest
 from langchain_core.documents import Document
 from psycopg import sql
 
-from app.db_connect import connect, table_name
+from app.db.connect import connect, table_name
 from app.ingest.db_save import save_chunk
 
 pytestmark = pytest.mark.integration

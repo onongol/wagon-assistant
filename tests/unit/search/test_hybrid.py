@@ -3,8 +3,8 @@ from types import SimpleNamespace
 import pytest
 from langchain_core.documents import Document
 
-from app import hybrid_search as module
-from app.hybrid_search import CANDIDATES, MIN_MATCH, hybrid_search
+from app.search import hybrid as module
+from app.search.hybrid import CANDIDATES, MIN_MATCH, hybrid_search
 
 SETTINGS = object()
 MODEL = "embedding-model"

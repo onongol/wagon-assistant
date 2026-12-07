@@ -1,8 +1,8 @@
 import pytest
 from psycopg import sql
 
-from app.db_config import DatabaseSettings, get_database_settings
-from app.db_connect import connect, prepare_database
+from app.db.config import DatabaseSettings, get_database_settings
+from app.db.connect import connect, prepare_database
 
 TEST_DB = "wagon_assistant_test_db"
 
