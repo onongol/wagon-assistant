@@ -6,8 +6,8 @@ from pydantic import Field
 
 from app.config import get_settings
 from app.db_config import get_database_settings
+from app.hybrid_search import hybrid_search
 from app.llm import get_embeddings
-from app.vector_search import search_by_vector
 
 SEARCH_DOCS = (
     "Ищет фрагменты в нормативной документации по осмотру и ремонту вагонов. "
@@ -37,9 +37,10 @@ def search_docs(
     query: Annotated[str, Field(description=SEARCH_DOCS_QUERY, min_length=1)],
 ) -> str:
     settings = get_settings()
-    chunks = search_by_vector(
+    chunks = hybrid_search(
         get_database_settings(),
         settings.embedding_model,
+        query,
         get_embeddings(settings).embed_query(query),
         max_distance=settings.search_max_distance_docs,
     )

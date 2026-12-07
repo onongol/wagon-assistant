@@ -30,7 +30,7 @@ def world(monkeypatch, settings):
         world.queries.append(text)
         return VECTOR
 
-    def search_by_vector(*args, **kwargs):
+    def hybrid_search(*args, **kwargs):
         world.searches.append((args, kwargs))
         return world.chunks
 
@@ -38,7 +38,7 @@ def world(monkeypatch, settings):
     monkeypatch.setattr(mcp_server, "get_settings", lambda: settings)
     monkeypatch.setattr(mcp_server, "get_database_settings", lambda: world.db_settings)
     monkeypatch.setattr(mcp_server, "get_embeddings", lambda settings: embeddings)
-    monkeypatch.setattr(mcp_server, "search_by_vector", search_by_vector)
+    monkeypatch.setattr(mcp_server, "hybrid_search", hybrid_search)
     return world
 
 
@@ -64,12 +64,12 @@ def test_every_chunk_follows_its_own_reference_in_order(world):
     )
 
 
-def test_search_uses_the_query_vector_and_settings(world, settings):
+def test_search_uses_the_query_text_vector_and_settings(world, settings):
     search_docs("ползун")
     assert world.queries == ["ползун"]
     assert world.searches == [
         (
-            (world.db_settings, settings.embedding_model, VECTOR),
+            (world.db_settings, settings.embedding_model, "ползун", VECTOR),
             {"max_distance": 0.45},
         )
     ]

@@ -72,11 +72,39 @@ def test_limit_cuts_the_list(settings, model):
     assert ids(found) == ["wheels"]
 
 
+def test_match_is_the_share_of_query_stems_in_the_chunk(settings, model):
+    found = search_by_text(settings, model, "трещина колёсной пары")
+    assert [(chunk.id, chunk.metadata["match"]) for chunk in found] == [
+        ("wheels", 1.0),
+        ("brakes", pytest.approx(2 / 3)),
+    ]
+
+
+def test_min_match_drops_chunks_before_the_limit(settings, new_model):
+    name = new_model()
+    texts = {
+        "partial": "Ползун колеса. Ползун колеса. Ползун на поверхности колеса.",
+        "full": "Ползун колеса обнаружен при осмотре вагона в парке прибытия, "
+        "тормоз проверен.",
+        "brake1": "Тормоз отпущен.",
+        "brake2": "Тормоз проверен.",
+        "brake3": "Тормоз исправен.",
+    }
+    chunks = [make_chunk(chunk_id, text) for chunk_id, text in texts.items()]
+    save_chunk(settings, name, chunks, [[1.0, 0.0]] * len(chunks))
+    query = "ползун колеса тормоз"
+    assert ids(search_by_text(settings, name, query, limit=1)) == ["partial"]
+    assert ids(search_by_text(settings, name, query, limit=1, min_match=0.9)) == [
+        "full"
+    ]
+
+
 def test_found_chunk_keeps_text_and_citation_fields(settings, model):
     [chunk] = search_by_text(settings, model, "автосцепка")
     assert chunk.id == "coupler"
     assert chunk.page_content == TEXTS["coupler"]
     assert chunk.metadata.pop("score") > 0
+    assert chunk.metadata.pop("match") == 1.0
     assert chunk.metadata == {
         "source": "ПР НК В.1",
         "section": "Раздел 2 / Осмотр",

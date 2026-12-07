@@ -1,0 +1,55 @@
+from types import SimpleNamespace
+
+import pytest
+from langchain_core.documents import Document
+
+from app import hybrid_search as module
+from app.hybrid_search import CANDIDATES, MIN_MATCH, hybrid_search
+
+SETTINGS = object()
+MODEL = "embedding-model"
+QUERY = "трещина колёсной пары"
+VECTOR = [1.0, 0.0]
+
+
+def chunk(chunk_id, **metadata):
+    return Document(id=chunk_id, page_content=f"текст {chunk_id}", metadata=metadata)
+
+
+def ids(chunks):
+    return [doc.id for doc in chunks]
+
+
+@pytest.fixture
+def world(monkeypatch):
+    world = SimpleNamespace(by_vector=[], by_text=[], calls=[])
+
+    def search_by_vector(settings, embedding_model, vector, limit, max_distance):
+        world.calls.append(("vector", settings, embedding_model, vector, limit))
+        world.max_distance = max_distance
+        return world.by_vector
+
+    def search_by_text(settings, embedding_model, query, limit, min_match):
+        world.calls.append(("text", settings, embedding_model, query, limit, min_match))
+        return world.by_text
+
+    monkeypatch.setattr(module, "search_by_vector", search_by_vector)
+    monkeypatch.setattr(module, "search_by_text", search_by_text)
+    return world
+
+
+def test_both_searches_get_the_query_candidates_and_filters(world):
+    hybrid_search(SETTINGS, MODEL, QUERY, VECTOR, max_distance=0.45)
+    assert world.calls == [
+        ("vector", SETTINGS, MODEL, VECTOR, CANDIDATES),
+        ("text", SETTINGS, MODEL, QUERY, CANDIDATES, MIN_MATCH),
+    ]
+    assert world.max_distance == 0.45
+
+
+def test_exact_word_match_is_found_when_vectors_are_too_far(world):
+    world.by_vector = []
+    world.by_text = [chunk("exact", match=1.0)]
+    assert ids(hybrid_search(SETTINGS, MODEL, QUERY, VECTOR, max_distance=0.1)) == [
+        "exact"
+    ]
