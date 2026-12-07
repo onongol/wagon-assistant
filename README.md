@@ -17,11 +17,13 @@ uv run nbstripout --install   # очищать outputs ноутбуков при
 PDF в репозиторий не входят: положите их в `data/docs/` под именами из `data/docs/documents.jsonl` (по строке на документ: `file` — файл, `source` — обозначение в ссылках).
 
 ```bash
-make db       # база pgvector в Docker, порт 5433
+make db       # база Postgres в Docker, порт 5433
 make ingest   # загрузка документов, несколько минут
 ```
 
-Пароль базы задаётся в `.env` (`POSTGRES_PASSWORD`). Каждая загрузка полностью заменяет прежние данные в базе.
+`make db` собирает образ из `docker/postgres/Dockerfile`: Postgres 18 с расширениями pgvector (поиск по смыслу) и `pg_textsearch` (поиск по словам, BM25). Первая сборка скачивает пакеты, следующие берут их из кэша.
+
+Пароль базы задаётся в `.env` (`POSTGRES_PASSWORD`). Каждая загрузка полностью заменяет прежние данные в базе вместе с поисковыми индексами.
 
 Разобранные PDF сохраняются в `data/parsed/`, поэтому повторная загрузка не разбирает их заново. Для каждого PDF там два файла:
 
@@ -41,4 +43,5 @@ make chat
 ```bash
 uv run ruff check src tests
 uv run pytest
+uv run pytest -m integration   # нужна база: make db
 ```

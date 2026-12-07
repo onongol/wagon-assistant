@@ -56,7 +56,11 @@ def test_first_save_stores_every_field(settings, model):
     ]
 
 
-def test_save_creates_hnsw_index(settings, model):
+@pytest.mark.parametrize(
+    ("method", "option"),
+    [("hnsw", "halfvec_cosine_ops"), ("bm25", "russian")],
+)
+def test_save_creates_search_index(settings, model, method, option):
     save_chunk(settings, model, [make_chunk(0)], [[1.0, 0.0]])
     with connect(settings) as conn:
         indexes = conn.execute(
@@ -65,8 +69,7 @@ def test_save_creates_hnsw_index(settings, model):
             (table_name(model).as_string(conn),),
         ).fetchall()
     assert any(
-        "USING hnsw" in indexdef and "halfvec_cosine_ops" in indexdef
-        for (indexdef,) in indexes
+        f"USING {method}" in indexdef and option in indexdef for (indexdef,) in indexes
     )
 
 

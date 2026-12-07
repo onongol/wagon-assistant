@@ -1,6 +1,6 @@
 services:
   db:
-    image: pgvector/pgvector:0.8.7-pg18
+    build: docker/postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-wagon_assistant}
       POSTGRES_DB: ${POSTGRES_DB:-wagon_assistant_db}

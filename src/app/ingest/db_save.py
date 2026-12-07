@@ -4,7 +4,7 @@ from pgvector.psycopg import register_vector
 from psycopg import sql
 
 from app.db_config import DatabaseSettings
-from app.db_connect import connect, table_name
+from app.db_connect import bm25_index_name, connect, table_name
 
 
 def save_chunk(
@@ -72,4 +72,10 @@ def save_chunk(
             sql.SQL(
                 "CREATE INDEX ON {} USING hnsw (embedding halfvec_cosine_ops)"
             ).format(table)
+        )
+        conn.execute(
+            sql.SQL(
+                "CREATE INDEX {} ON {} USING bm25 (content) "
+                "WITH (text_config = 'russian')"
+            ).format(sql.Identifier(bm25_index_name(embedding_model)), table)
         )
