@@ -1,4 +1,7 @@
-.PHONY: chat db ingest
+.PHONY: run chat db ingest
+
+run:
+	uv run uvicorn app.main:app --reload --reload-dir src
 
 chat:
 	uv run python -m app.chat
