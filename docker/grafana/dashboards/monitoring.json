@@ -1,0 +1,153 @@
+{
+  "uid": "wagon-assistant",
+  "title": "Wagon assistant",
+  "tags": [],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "refresh": "30s",
+  "time": {"from": "now-24h", "to": "now"},
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Последние ответы",
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT created_at AS \"Время\", question AS \"Вопрос\", answer AS \"Ответ\", relevance AS \"Релевантность\", round(response_time::numeric, 1) AS \"Секунды\", search_calls AS \"Поисков\" FROM answers WHERE $__timeFilter(created_at) ORDER BY created_at DESC LIMIT 20"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Время ответа, с",
+      "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"showPoints": "always"}}, "overrides": []},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT created_at AS time, response_time AS \"Время ответа\" FROM answers WHERE $__timeFilter(created_at) ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Токены",
+      "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+      "fieldConfig": {"defaults": {"custom": {"showPoints": "always"}}, "overrides": []},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT created_at AS time, input_tokens AS \"Входные\", output_tokens AS \"Выходные\" FROM answers WHERE $__timeFilter(created_at) ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "piechart",
+      "title": "Релевантность",
+      "gridPos": {"x": 0, "y": 16, "w": 8, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+      "options": {
+        "reduceOptions": {"values": true, "calcs": [], "fields": ""},
+        "legend": {"displayMode": "list", "placement": "right", "values": ["value"]}
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT coalesce(relevance, 'нет оценки') AS relevance, count(*) AS count FROM answers WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Оценки пользователей",
+      "gridPos": {"x": 8, "y": 16, "w": 8, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+      "options": {
+        "reduceOptions": {"values": false, "calcs": ["lastNotNull"], "fields": ""},
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "👍"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]},
+          {"matcher": {"id": "byName", "options": "👎"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]}
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT count(*) FILTER (WHERE feedback = 1) AS \"👍\", count(*) FILTER (WHERE feedback = -1) AS \"👎\" FROM feedback WHERE $__timeFilter(created_at)"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "piechart",
+      "title": "Модели",
+      "gridPos": {"x": 16, "y": 16, "w": 8, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+      "options": {
+        "reduceOptions": {"values": true, "calcs": [], "fields": ""},
+        "legend": {"displayMode": "list", "placement": "right", "values": ["value"]}
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT model, count(*) AS count FROM answers WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Вызовы поиска за ход",
+      "gridPos": {"x": 0, "y": 24, "w": 24, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+      "fieldConfig": {"defaults": {"decimals": 0, "custom": {"drawStyle": "points", "pointSize": 8}}, "overrides": []},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT created_at AS time, search_calls AS \"Вызовы поиска\" FROM answers WHERE $__timeFilter(created_at) ORDER BY 1"
+        }
+      ]
+    }
+  ]
+}
