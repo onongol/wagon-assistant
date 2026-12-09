@@ -12,6 +12,7 @@ class FakeWorld:
     def __init__(self):
         self.counts = {"A": 120, "B": 130}
         self.parsed = []
+        self.marked = []
         self.batches = []
         self.saved = []
         self.prepared = []
@@ -29,6 +30,9 @@ class FakeWorld:
     def parse_document(self, file):
         self.parsed.append(file.name)
         return file.stem
+
+    def mark_page_furniture(self, document):
+        self.marked.append(document)
 
     def chunk_document(self, document, source):
         assert document == source
@@ -68,6 +72,7 @@ def world(monkeypatch, make_settings, db_settings):
         "load_documents",
         "prepare_database",
         "parse_document",
+        "mark_page_furniture",
         "chunk_document",
         "save_chunk",
     ):
@@ -78,6 +83,7 @@ def world(monkeypatch, make_settings, db_settings):
 def test_saves_all_chunks_with_their_own_vectors(world, db_settings):
     pipeline.main()
     assert world.prepared == [db_settings]
+    assert world.marked == ["A", "B"]
     assert world.batches == [100, 100, 50]
     [(saved_settings, model, chunks, vectors)] = world.saved
     assert saved_settings is db_settings

@@ -7,6 +7,7 @@ from app.db.connect import prepare_database
 from app.ingest.chunk import chunk_document
 from app.ingest.db_save import save_chunk
 from app.ingest.document import load_documents
+from app.ingest.furniture import mark_page_furniture
 from app.ingest.parse import parse_document
 from app.llm import get_embeddings
 
@@ -34,7 +35,9 @@ def main() -> None:
 
     chunks = []
     for doc in docs:
-        parsed = chunk_document(parse_document(doc.file), doc.source)
+        document = parse_document(doc.file)
+        mark_page_furniture(document)
+        parsed = chunk_document(document, doc.source)
         if not parsed:
             raise ValueError(f"No text found in {doc.file}")
         logger.info("%s: %d chunks", doc.source, len(parsed))
