@@ -5,8 +5,8 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
+from app.api.dependencies import get_db_settings
 from app.db.config import DatabaseSettings
-from app.dependencies import get_db_settings
 from app.monitoring.db.save import AnswerNotFoundError, save_feedback
 
 ANSWER_NOT_FOUND = "Ответ не найден."

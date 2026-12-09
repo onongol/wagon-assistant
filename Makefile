@@ -1,7 +1,7 @@
 .PHONY: run chat db grafana ingest
 
 run:
-	uv run uvicorn app.main:app --reload --reload-dir src
+	uv run uvicorn app.api.main:app --reload --reload-dir src
 
 chat:
 	uv run python -m app.cli

@@ -8,8 +8,8 @@ from langchain_core.runnables import Runnable
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
 
+from app.api.dependencies import get_agent, get_db_settings, get_judge, get_model_name
 from app.db.config import DatabaseSettings
-from app.dependencies import get_agent, get_db_settings, get_judge, get_model_name
 from app.monitoring.current_turn import current_turn
 from app.monitoring.db.save import save_answer
 from app.monitoring.judge import Evaluation

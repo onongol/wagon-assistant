@@ -5,13 +5,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.agent import open_agent
+from app.api.dependencies import State
+from app.api.routers import chat, feedback, page
 from app.config import get_settings
 from app.db.config import get_database_settings
-from app.dependencies import State
 from app.llm import get_chat_model
 from app.monitoring.db.create_table import create_table
 from app.monitoring.judge import get_judge
-from app.router import chat, feedback, page
 
 
 @asynccontextmanager

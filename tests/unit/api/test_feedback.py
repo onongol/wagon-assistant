@@ -4,9 +4,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.dependencies import get_db_settings
+from app.api.dependencies import get_db_settings
+from app.api.routers import feedback
 from app.monitoring.db.save import AnswerNotFoundError
-from app.router import feedback
 
 DB_SETTINGS = object()
 
