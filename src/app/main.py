@@ -11,7 +11,7 @@ from app.dependencies import State
 from app.llm import get_chat_model
 from app.monitoring.db.create_table import create_table
 from app.monitoring.judge import get_judge
-from app.router import chat, feedback
+from app.router import chat, feedback, page
 
 
 @asynccontextmanager
@@ -32,6 +32,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[State]:
 app = FastAPI(title="Wagon assistant", lifespan=lifespan)
 app.include_router(chat.router)
 app.include_router(feedback.router)
+app.include_router(page.router)
 
 
 @app.get("/health")
