@@ -1,0 +1,67 @@
+import asyncio
+import time
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Depends
+from langchain_core.runnables import Runnable
+from langgraph.graph.state import CompiledStateGraph
+from pydantic import BaseModel, Field
+
+from app.db.config import DatabaseSettings
+from app.dependencies import get_agent, get_db_settings, get_judge, get_model_name
+from app.monitoring.current_turn import current_turn
+from app.monitoring.db.save import save_answer
+from app.monitoring.judge import Evaluation
+from app.monitoring.judge_answer import judge_answer
+from app.monitoring.to_answer import to_answer
+
+router = APIRouter()
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=4000)
+    thread_id: str = Field(
+        default_factory=lambda: uuid.uuid4().hex, min_length=1, max_length=100
+    )
+
+
+class ChatAnswer(BaseModel):
+    answer_id: uuid.UUID
+    thread_id: str
+    question: str
+    answer: str
+
+
+@router.post("/chat")
+async def chat(
+    body: ChatRequest,
+    background_tasks: BackgroundTasks,
+    agent: Annotated[CompiledStateGraph, Depends(get_agent)],
+    judge: Annotated[Runnable[str, Evaluation], Depends(get_judge)],
+    db_settings: Annotated[DatabaseSettings, Depends(get_db_settings)],
+    model_name: Annotated[str, Depends(get_model_name)],
+) -> ChatAnswer:
+    started = time.perf_counter()
+    result = await agent.ainvoke(
+        {"messages": [("user", body.question)]},
+        {"configurable": {"thread_id": body.thread_id}},
+    )
+    seconds = time.perf_counter() - started
+
+    answer = to_answer(
+        body.thread_id,
+        body.question,
+        current_turn(result["messages"]),
+        model_name,
+        seconds,
+    )
+    await asyncio.to_thread(save_answer, db_settings, answer)
+    background_tasks.add_task(judge_answer, judge, db_settings, answer)
+
+    return ChatAnswer(
+        answer_id=answer.id,
+        thread_id=body.thread_id,
+        question=body.question,
+        answer=answer.answer,
+    )
