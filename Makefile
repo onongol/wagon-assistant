@@ -4,7 +4,7 @@ run:
 	uv run uvicorn app.main:app --reload --reload-dir src
 
 chat:
-	uv run python -m app.chat
+	uv run python -m app.cli
 
 db:
 	docker compose up -d --build --wait db
