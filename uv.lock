@@ -66,8 +66,8 @@ wheels = [
 name = "app"
 version = "0.1.0"
 source = { editable = "." }
+default-groups = ["dev", "ingest"]
 dependencies = [
-    { name = "docling" },
     { name = "fastapi" },
     { name = "langchain" },
     { name = "langchain-core" },
@@ -90,10 +90,12 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+ingest = [
+    { name = "docling" },
+]
 
 [package.metadata]
 requires-dist = [
-    { name = "docling", specifier = ">=2.155.0" },
     { name = "fastapi", specifier = ">=0.165.0" },
     { name = "langchain", specifier = ">=1.5.2" },
     { name = "langchain-core", specifier = ">=1.8.5" },
@@ -116,6 +118,7 @@ dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },
 ]
+ingest = [{ name = "docling", specifier = ">=2.155.0" }]
 
 [[package]]
 name = "appnope"
