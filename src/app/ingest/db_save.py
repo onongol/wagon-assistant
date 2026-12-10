@@ -45,6 +45,7 @@ def save_chunk(
                 CREATE TABLE {} (
                     id text PRIMARY KEY,
                     source text NOT NULL,
+                    position integer NOT NULL,
                     section text NOT NULL,
                     page integer NOT NULL,
                     page_end integer NOT NULL,
@@ -60,12 +61,12 @@ def save_chunk(
                 sql.SQL(
                     """
                     INSERT INTO {} (
-                        id, source, section, page, page_end, clauses, content,
-                        embedding
+                        id, source, position, section, page, page_end, clauses,
+                        content, embedding
                     )
                     VALUES (
-                        %(id)s, %(source)s, %(section)s, %(page)s, %(page_end)s,
-                        %(clauses)s, %(content)s, %(embedding)s
+                        %(id)s, %(source)s, %(position)s, %(section)s, %(page)s,
+                        %(page_end)s, %(clauses)s, %(content)s, %(embedding)s
                     )
                     """
                 ).format(table),

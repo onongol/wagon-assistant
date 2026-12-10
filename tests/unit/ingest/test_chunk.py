@@ -49,6 +49,7 @@ def test_chunks_without_pages_are_skipped_and_ids_stay_sequential(split):
         make_chunk("два", [2]),
     )
     assert [doc.id for doc in docs] == ["ПР НК В.1:0", "ПР НК В.1:1"]
+    assert [doc.metadata["position"] for doc in docs] == [0, 1]
     assert [doc.page_content for doc in docs] == ["первый", "два"]
 
 

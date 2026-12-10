@@ -26,7 +26,7 @@ def search_by_clause(
         SELECT id, source, section, page, page_end, content
         FROM {}
         WHERE clauses @> ARRAY[%(clause)s]
-        ORDER BY source, split_part(id, ':', -1)::int
+        ORDER BY source, position
         LIMIT %(limit)s
         """
     ).format(table_name(embedding_model))

@@ -25,6 +25,7 @@ def make_chunk(number, text="текст"):
         page_content=text,
         metadata={
             "source": "ПР НК В.1",
+            "position": number,
             "section": "Раздел 2 / Осмотр",
             "page": 3,
             "page_end": 4,
@@ -35,7 +36,7 @@ def make_chunk(number, text="текст"):
 
 def read_rows(settings, model):
     query = sql.SQL(
-        "SELECT id, source, section, page, page_end, clauses, content, "
+        "SELECT id, source, position, section, page, page_end, clauses, content, "
         "embedding::text FROM {} ORDER BY id"
     ).format(table_name(model))
     with connect(settings) as conn:
@@ -43,11 +44,12 @@ def read_rows(settings, model):
 
 
 def test_first_save_stores_every_field(settings, model):
-    save_chunk(settings, model, [make_chunk(0, "Осмотр колёсных пар")], [[1.0, 2.5]])
+    save_chunk(settings, model, [make_chunk(7, "Осмотр колёсных пар")], [[1.0, 2.5]])
     assert read_rows(settings, model) == [
         (
-            "ПР НК В.1:0",
+            "ПР НК В.1:7",
             "ПР НК В.1",
+            7,
             "Раздел 2 / Осмотр",
             3,
             4,

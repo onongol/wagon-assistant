@@ -57,8 +57,9 @@ def chunk_document(doc: DoclingDocument, source: str) -> list[Document]:
     """Split a parsed document into chunks with citation metadata.
 
     Chunks start with their section headings, keep tables as Markdown and list
-    their clause numbers ("2.8.3") in `clauses`. Tables of contents and chunks
-    without pages are skipped.
+    their clause numbers ("2.8.3") in `clauses`; `position` is the chunk's
+    place in the document. Tables of contents and chunks without pages are
+    skipped.
     """
     chunker = _chunker()
     chunks: list[Document] = []
@@ -71,15 +72,17 @@ def chunk_document(doc: DoclingDocument, source: str) -> list[Document]:
             continue
 
         section = " / ".join(headings)
+        position = len(chunks)
         previous = chunks[-1] if chunks else None
         clauses = _clauses(chunk.text, section, previous)
 
         chunks.append(
             Document(
-                id=f"{source}:{len(chunks)}",
+                id=f"{source}:{position}",
                 page_content=chunker.contextualize(chunk),
                 metadata={
                     "source": source,
+                    "position": position,
                     "section": section,
                     "page": pages[0],
                     "page_end": pages[-1],
