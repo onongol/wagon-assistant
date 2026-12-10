@@ -49,6 +49,7 @@ def make_chunk(chunk_id, text):
             "section": "Раздел 2 / Осмотр",
             "page": 3,
             "page_end": 4,
+            "clauses": [],
         },
     )
 
