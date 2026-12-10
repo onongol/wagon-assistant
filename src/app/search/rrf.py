@@ -13,6 +13,7 @@ def rrf(*rankings: list[Document], limit: int) -> list[Document]:
     scores: dict[str, float] = {}
     metadata: dict[str, dict] = {}
     texts: dict[str, str] = {}
+
     for ranking in rankings:
         for place, chunk in enumerate(ranking, 1):
             scores[chunk.id] = scores.get(chunk.id, 0.0) + 1 / (RRF_K + place)
@@ -20,6 +21,7 @@ def rrf(*rankings: list[Document], limit: int) -> list[Document]:
             texts[chunk.id] = chunk.page_content
 
     best = sorted(scores, key=scores.__getitem__, reverse=True)[:limit]
+
     return [
         Document(
             id=chunk_id,
