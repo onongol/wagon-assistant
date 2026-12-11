@@ -12,6 +12,9 @@ from app.search.clause import find_clause_number
         ("Пункт 4.5", "4.5"),
         ("см. п. 6.6.5.", "6.6.5"),
         ("по пп.3.1", "3.1"),
+        ("требования п 6.6.5", "6.6.5"),
+        ("по пп 3.1", "3.1"),
+        ("П 2.8.3", "2.8.3"),
     ],
 )
 def test_clause_number_after_clause_word_is_found(query, clause):
@@ -26,6 +29,9 @@ def test_clause_number_after_clause_word_is_found(query, clause):
         "пункт 4",
         "трещина от 01.01.2013",
         "трещина колёсной пары",
+        "6.6.5",
+        "толщина 1.5 мм",
+        "суп 2.8.3",
     ],
 )
 def test_no_clause_number_without_clause_word_or_dot(query):

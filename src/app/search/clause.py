@@ -7,7 +7,7 @@ from psycopg.rows import dict_row
 from app.db.config import DatabaseSettings
 from app.db.connect import connect, table_name
 
-CLAUSE_IN_QUERY = re.compile(r"\b(?:пункт\w*|пп?\.)\s*(\d+(?:\.\d+)+)", re.IGNORECASE)
+CLAUSE_IN_QUERY = re.compile(r"\b(?:пункт\w*|пп?\.?)\s*(\d+(?:\.\d+)+)", re.IGNORECASE)
 
 
 def find_clause_number(query: str) -> str | None:
