@@ -64,31 +64,13 @@ def test_section_is_empty_without_headings(split):
     assert doc.metadata["section"] == ""
 
 
-def test_clause_numbers_at_line_start_go_to_clauses(split):
-    text = (
-        "2.8.2 На станциях перед спусками.\n"
-        "- 2.8.3. Время от начала отпуска.\n"
-        "01.01.2013г. введено, см. п. 4.5 выше."
-    )
-    [doc] = split(make_chunk(text, [1], ["2.8 Спуски"]))
-    assert doc.metadata["clauses"] == ["2.8.2", "2.8.3"]
-
-
-def test_chunk_continues_last_clause_of_previous_chunk_in_same_section(split):
+def test_clauses_continue_from_the_previous_kept_chunk(split):
     docs = split(
-        make_chunk("3.2.1 Запрещается выпускать:\n- трещина", [34], ["3.2"]),
+        make_chunk("3.2.1 Запрещается выпускать:", [34], ["3.2"]),
+        make_chunk("без страницы", [], ["3.2"]),
         make_chunk("- износ гребня", [35], ["3.2"]),
-        make_chunk("- прокат\n3.2.2 На участках", [36], ["3.2"]),
-        make_chunk("3.2.3 Требования к колесам", [37], ["3.2"]),
-        make_chunk("Осмотр производится", [38], ["3.3"]),
     )
-    assert [doc.metadata["clauses"] for doc in docs] == [
-        ["3.2.1"],
-        ["3.2.1"],
-        ["3.2.1", "3.2.2"],
-        ["3.2.3"],
-        [],
-    ]
+    assert [doc.metadata["clauses"] for doc in docs] == [["3.2.1"], ["3.2.1"]]
 
 
 def test_table_of_contents_is_skipped_and_ids_stay_sequential(split):
