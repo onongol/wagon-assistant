@@ -15,6 +15,7 @@ from app.monitoring.db.save import save_answer
 from app.monitoring.judge import Evaluation
 from app.monitoring.judge_answer import judge_answer
 from app.monitoring.to_answer import to_answer
+from app.search.sources import Source, cited_sources
 
 router = APIRouter()
 
@@ -31,6 +32,7 @@ class ChatAnswer(BaseModel):
     thread_id: str
     question: str
     answer: str
+    sources: list[Source]
 
 
 @router.post("/chat")
@@ -49,13 +51,8 @@ async def chat(
     )
     seconds = time.perf_counter() - started
 
-    answer = to_answer(
-        body.thread_id,
-        body.question,
-        current_turn(result["messages"]),
-        model_name,
-        seconds,
-    )
+    turn = current_turn(result["messages"])
+    answer = to_answer(body.thread_id, body.question, turn, model_name, seconds)
     await asyncio.to_thread(save_answer, db_settings, answer)
     background_tasks.add_task(judge_answer, judge, db_settings, answer)
 
@@ -64,4 +61,5 @@ async def chat(
         thread_id=body.thread_id,
         question=body.question,
         answer=answer.answer,
+        sources=cited_sources(turn, answer.answer),
     )

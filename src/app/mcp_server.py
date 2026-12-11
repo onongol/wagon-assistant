@@ -2,12 +2,14 @@ from typing import Annotated
 
 from langchain_core.documents import Document
 from mcp.server.fastmcp import FastMCP
+from mcp.types import CallToolResult, TextContent
 from pydantic import BeforeValidator, Field
 
 from app.config import get_settings
 from app.db.config import get_database_settings
 from app.llm import get_embeddings
 from app.search.hybrid import hybrid_search
+from app.search.sources import source_of
 
 SEARCH_DOCS = (
     "Ищет фрагменты в нормативной документации по осмотру и ремонту вагонов. "
@@ -46,11 +48,7 @@ DocumentName = Annotated[
 
 
 def format_chunk(chunk: Document) -> str:
-    meta = chunk.metadata
-    pages = f"{meta['page']}"
-    if meta["page_end"] != meta["page"]:
-        pages += f"–{meta['page_end']}"
-    return f"[{meta['source']}, стр. {pages}]\n{chunk.page_content}"
+    return f"{source_of(chunk).label}\n{chunk.page_content}"
 
 
 def render_docs_result(chunks: list[Document], document: str | None) -> str:
@@ -65,7 +63,7 @@ def render_docs_result(chunks: list[Document], document: str | None) -> str:
 def search_docs(
     query: Annotated[str, Field(description=SEARCH_DOCS_QUERY, min_length=1)],
     document: DocumentName = None,
-) -> str:
+) -> CallToolResult:
     settings = get_settings()
 
     chunks = hybrid_search(
@@ -77,7 +75,13 @@ def search_docs(
         source=document,
     )
 
-    return render_docs_result(chunks, document)
+    text = render_docs_result(chunks, document)
+    sources = [source_of(chunk).model_dump() for chunk in chunks]
+
+    return CallToolResult(
+        content=[TextContent(type="text", text=text)],
+        structuredContent={"sources": sources},
+    )
 
 
 if __name__ == "__main__":
