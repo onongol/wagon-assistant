@@ -31,10 +31,10 @@ def source_of(chunk: Document) -> Source:
     return Source(document=meta["source"], page=meta["page"], page_end=meta["page_end"])
 
 
-def _found_sources(turn: Sequence[BaseMessage]) -> list[Source]:
+def _found_sources(messages: Sequence[BaseMessage]) -> list[Source]:
     return [
         Source.model_validate(source)
-        for message in turn
+        for message in messages
         if isinstance(message, ToolMessage)
         and message.name == "search_docs"
         and message.artifact
@@ -65,8 +65,8 @@ def _supports(source: Source, citation: Source) -> bool:
     )
 
 
-def cited_sources(turn: Sequence[BaseMessage], answer: str) -> list[Source]:
-    found = list(dict.fromkeys(_found_sources(turn)))
+def cited_sources(messages: Sequence[BaseMessage], answer: str) -> list[Source]:
+    found = list(dict.fromkeys(_found_sources(messages)))
     cited = []
 
     for citation in _citations(answer):

@@ -61,5 +61,5 @@ async def chat(
         thread_id=body.thread_id,
         question=body.question,
         answer=answer.answer,
-        sources=cited_sources(turn, answer.answer),
+        sources=cited_sources(result["messages"], answer.answer),
     )
