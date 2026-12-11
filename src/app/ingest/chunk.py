@@ -11,6 +11,7 @@ from docling_core.types.doc import DoclingDocument
 from langchain_core.documents import Document
 
 from app.ingest.clauses import chunk_clauses
+from app.ingest.tables import table_captions, with_caption
 
 TOKENIZER = "Qwen/Qwen3-Embedding-4B"
 TOKENIZER_REVISION = "5cf2132abc99cad020ac570b19d031efec650f2b"
@@ -40,13 +41,14 @@ def _skipped(pages: list[int], headings: list[str]) -> bool:
 def chunk_document(doc: DoclingDocument, source: str) -> list[Document]:
     """Split a parsed document into chunks with citation metadata.
 
-    Chunks start with their section headings, keep tables as Markdown and list
-    their clause numbers ("2.8.3") in `clauses`; `position` is the chunk's
-    place in the document. Tables of contents and chunks without pages are
-    skipped.
+    Chunks start with their section headings, keep tables as Markdown with the
+    table caption in every part of the table and list their clause numbers
+    ("2.8.3") in `clauses`; `position` is the chunk's place in the document.
+    Tables of contents and chunks without pages are skipped.
     """
     chunker = _chunker()
     chunks: list[Document] = []
+    captions = table_captions(doc)
 
     for chunk in chunker.chunk(doc):
         pages = sorted({p.page_no for item in chunk.meta.doc_items for p in item.prov})
@@ -59,6 +61,7 @@ def chunk_document(doc: DoclingDocument, source: str) -> list[Document]:
         position = len(chunks)
         previous = chunks[-1] if chunks else None
         clauses = chunk_clauses(chunk.text, section, previous)
+        chunk = with_caption(chunk, captions)
 
         chunks.append(
             Document(

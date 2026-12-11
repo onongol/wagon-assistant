@@ -1,13 +1,17 @@
 from types import SimpleNamespace
 
 import pytest
+from docling_core.types.doc import DoclingDocument
 
 from app.ingest import chunk as chunk_module
 from app.ingest.chunk import chunk_document
 
 
 def make_chunk(text, pages, headings=None):
-    items = [SimpleNamespace(prov=[SimpleNamespace(page_no=page)]) for page in pages]
+    items = [
+        SimpleNamespace(self_ref=f"#/{page}", prov=[SimpleNamespace(page_no=page)])
+        for page in pages
+    ]
     return SimpleNamespace(
         text=text, meta=SimpleNamespace(doc_items=items, headings=headings)
     )
@@ -28,7 +32,7 @@ class FakeChunker:
 def split(monkeypatch):
     def run(*chunks):
         monkeypatch.setattr(chunk_module, "_chunker", lambda: FakeChunker(chunks))
-        return chunk_document(doc=None, source="ПР НК В.1")
+        return chunk_document(DoclingDocument(name="test"), source="ПР НК В.1")
 
     return run
 
