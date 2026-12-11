@@ -11,6 +11,8 @@ from app.search.text import search_by_text
 
 pytestmark = pytest.mark.integration
 
+INDEX_ROWS = 5000
+
 TEXTS = {
     "wheels": "Осмотр колёсных пар: колёсная пара бракуется при трещине оси.",
     "coupler": "Ломик проходит в зазор между сцепленными автосцепками.",
@@ -40,15 +42,17 @@ def model(settings, new_model):
     return name
 
 
-def make_chunk(chunk_id, text):
+def make_chunk(chunk_id, text, source="ПР НК В.1"):
     return Document(
         id=chunk_id,
         page_content=text,
         metadata={
-            "source": "ПР НК В.1",
+            "source": source,
             "section": "Раздел 2 / Осмотр",
             "page": 3,
             "page_end": 4,
+            "position": 0,
+            "clauses": [],
         },
     )
 
@@ -123,3 +127,37 @@ def test_only_the_requested_model_is_searched(settings, model, new_model):
 def test_missing_table_raises(settings):
     with pytest.raises(psycopg.errors.UndefinedTable):
         search_by_text(settings, f"test-{uuid.uuid4().hex}", "автосцепка")
+
+
+@pytest.mark.parametrize("source", ["Инструкция № 808", "инструкция", "808"])
+def test_source_keeps_only_documents_whose_name_contains_it(
+    settings, new_model, source
+):
+    name = new_model()
+    chunks = [
+        make_chunk("pr", "Автосцепка осмотрена."),
+        make_chunk("i808", "Автосцепка заменена.", "Инструкция № 808-2022 ПКБ ЦВ"),
+    ]
+    save_chunk(settings, name, chunks, [[1.0, 0.0]] * len(chunks))
+    found = search_by_text(settings, name, "автосцепка", source=source)
+    assert ids(found) == ["i808"]
+
+
+def test_unknown_source_finds_nothing(settings, model):
+    assert search_by_text(settings, model, "автосцепка", source="ГОСТ") == []
+
+
+def test_source_finds_weaker_chunks_past_the_index_candidates(settings, new_model):
+    name = new_model()
+    strong = [
+        make_chunk(f"strong-{i}", "Автосцепка. Автосцепка. Автосцепка.")
+        for i in range(INDEX_ROWS)
+    ]
+    weak = [
+        make_chunk(f"weak-{i}", f"Осмотр вагона {i}, автосцепка и тормоз.", "808")
+        for i in range(3)
+    ]
+    chunks = strong + weak
+    save_chunk(settings, name, chunks, [[1.0, 0.0]] * len(chunks))
+    found = search_by_text(settings, name, "автосцепка", limit=5, source="808")
+    assert sorted(ids(found)) == ["weak-0", "weak-1", "weak-2"]

@@ -45,9 +45,11 @@ def save_chunk(
                 CREATE TABLE {} (
                     id text PRIMARY KEY,
                     source text NOT NULL,
+                    position integer NOT NULL,
                     section text NOT NULL,
                     page integer NOT NULL,
                     page_end integer NOT NULL,
+                    clauses text[] NOT NULL,
                     content text NOT NULL,
                     embedding halfvec({}) NOT NULL
                 )
@@ -58,11 +60,13 @@ def save_chunk(
             cur.executemany(
                 sql.SQL(
                     """
-                    INSERT INTO {}
-                        (id, source, section, page, page_end, content, embedding)
+                    INSERT INTO {} (
+                        id, source, position, section, page, page_end, clauses,
+                        content, embedding
+                    )
                     VALUES (
-                        %(id)s, %(source)s, %(section)s, %(page)s, %(page_end)s,
-                        %(content)s, %(embedding)s
+                        %(id)s, %(source)s, %(position)s, %(section)s, %(page)s,
+                        %(page_end)s, %(clauses)s, %(content)s, %(embedding)s
                     )
                     """
                 ).format(table),
@@ -79,3 +83,4 @@ def save_chunk(
                 "WITH (text_config = 'russian')"
             ).format(sql.Identifier(bm25_index_name(embedding_model)), table)
         )
+        conn.execute(sql.SQL("CREATE INDEX ON {} USING gin (clauses)").format(table))

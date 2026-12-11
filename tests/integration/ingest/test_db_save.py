@@ -25,31 +25,35 @@ def make_chunk(number, text="текст"):
         page_content=text,
         metadata={
             "source": "ПР НК В.1",
+            "position": number,
             "section": "Раздел 2 / Осмотр",
             "page": 3,
             "page_end": 4,
+            "clauses": ["3.2.1", "3.2.2"],
         },
     )
 
 
 def read_rows(settings, model):
     query = sql.SQL(
-        "SELECT id, source, section, page, page_end, content, embedding::text "
-        "FROM {} ORDER BY id"
+        "SELECT id, source, position, section, page, page_end, clauses, content, "
+        "embedding::text FROM {} ORDER BY id"
     ).format(table_name(model))
     with connect(settings) as conn:
         return conn.execute(query).fetchall()
 
 
 def test_first_save_stores_every_field(settings, model):
-    save_chunk(settings, model, [make_chunk(0, "Осмотр колёсных пар")], [[1.0, 2.5]])
+    save_chunk(settings, model, [make_chunk(7, "Осмотр колёсных пар")], [[1.0, 2.5]])
     assert read_rows(settings, model) == [
         (
-            "ПР НК В.1:0",
+            "ПР НК В.1:7",
             "ПР НК В.1",
+            7,
             "Раздел 2 / Осмотр",
             3,
             4,
+            ["3.2.1", "3.2.2"],
             "Осмотр колёсных пар",
             "[1,2.5]",
         )
@@ -58,7 +62,7 @@ def test_first_save_stores_every_field(settings, model):
 
 @pytest.mark.parametrize(
     ("method", "option"),
-    [("hnsw", "halfvec_cosine_ops"), ("bm25", "russian")],
+    [("hnsw", "halfvec_cosine_ops"), ("bm25", "russian"), ("gin", "clauses")],
 )
 def test_save_creates_search_index(settings, model, method, option):
     save_chunk(settings, model, [make_chunk(0)], [[1.0, 0.0]])

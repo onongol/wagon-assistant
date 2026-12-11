@@ -1,12 +1,40 @@
 from langchain_core.documents import Document
 
 from app.db.config import DatabaseSettings
+from app.search.clause import find_clause_number, search_by_clause
 from app.search.rrf import rrf
 from app.search.text import search_by_text
 from app.search.vector import search_by_vector
 
 CANDIDATES = 20
 MIN_MATCH = 0.5
+
+
+def order_sources_by_rank(
+    chunks: list[Document], ranked: list[Document]
+) -> list[Document]:
+    """Order `chunks` by where their source first shows up in `ranked`.
+
+    Chunks of one source keep their order; sources missing from `ranked` go last.
+    """
+    source_place: dict[str, int] = {}
+    for place, doc in enumerate(ranked):
+        source_place.setdefault(doc.metadata.get("source"), place)
+
+    return sorted(
+        chunks,
+        key=lambda doc: source_place.get(doc.metadata.get("source"), len(ranked)),
+    )
+
+
+def pin_first(
+    pinned: list[Document], ranked: list[Document], limit: int
+) -> list[Document]:
+    """Put `pinned` ahead of `ranked`, drop repeats from `ranked`, keep `limit`."""
+    pinned_ids = {doc.id for doc in pinned}
+    rest = [doc for doc in ranked if doc.id not in pinned_ids]
+
+    return [*pinned, *rest][:limit]
 
 
 def hybrid_search(
@@ -16,20 +44,46 @@ def hybrid_search(
     vector: list[float],
     limit: int = 5,
     max_distance: float | None = None,
+    source: str | None = None,
 ) -> list[Document]:
-    """Return the chunks closest by meaning and by words together, best first.
+    """Return the chunks closest by meaning and by words, best first.
 
-    Vector candidates farther than `max_distance` and word candidates with
-    less than MIN_MATCH of the query word stems are left out, so the list may
-    be empty.
+    Chunks with the clause the query names ("п. 2.8.3") come first; when several
+    documents have that clause, the one ranked higher by meaning and words wins.
+    With `source`, only documents whose name contains it are searched.
+    The list may be empty.
 
     Raises:
         psycopg.errors.UndefinedTable: Nothing is indexed for this model yet.
     """
+    clause = find_clause_number(query)
+    by_clause = (
+        search_by_clause(
+            settings=settings,
+            embedding_model=embedding_model,
+            clause=clause,
+            limit=limit,
+            source=source,
+        )
+        if clause
+        else []
+    )
     by_vector = search_by_vector(
-        settings, embedding_model, vector, limit=CANDIDATES, max_distance=max_distance
+        settings=settings,
+        embedding_model=embedding_model,
+        vector=vector,
+        limit=CANDIDATES,
+        max_distance=max_distance,
+        source=source,
     )
     by_text = search_by_text(
-        settings, embedding_model, query, limit=CANDIDATES, min_match=MIN_MATCH
+        settings=settings,
+        embedding_model=embedding_model,
+        query=query,
+        limit=CANDIDATES,
+        min_match=MIN_MATCH,
+        source=source,
     )
-    return rrf(by_vector, by_text, limit=limit)
+    ranked = rrf(by_vector, by_text, limit=CANDIDATES)
+
+    return pin_first(order_sources_by_rank(by_clause, ranked), ranked, limit)
