@@ -1,4 +1,3 @@
-import re
 from functools import cache
 
 from docling_core.transforms.chunker.hierarchical_chunker import (
@@ -11,12 +10,13 @@ from docling_core.transforms.serializer.markdown import MarkdownTableSerializer
 from docling_core.types.doc import DoclingDocument
 from langchain_core.documents import Document
 
+from app.ingest.clauses import chunk_clauses
+from app.ingest.tables import table_captions, with_caption
+
 TOKENIZER = "Qwen/Qwen3-Embedding-4B"
 TOKENIZER_REVISION = "5cf2132abc99cad020ac570b19d031efec650f2b"
 MAX_TOKENS = 384
 SKIPPED_SECTIONS = {"содержание"}
-
-CLAUSE = re.compile(r"^(?:- )?(\d+(?:\.\d+)+)\.?(?=\s)", re.MULTILINE)
 
 
 class _MarkdownTables(ChunkingSerializerProvider):
@@ -38,31 +38,17 @@ def _skipped(pages: list[int], headings: list[str]) -> bool:
     return not pages or any(h.strip().lower() in SKIPPED_SECTIONS for h in headings)
 
 
-def _clauses(text: str, section: str, previous: Document | None) -> list[str]:
-    clauses = CLAUSE.findall(text)
-    continues = (
-        previous is not None
-        and previous.metadata["section"] == section
-        and previous.metadata["clauses"]
-        and not CLAUSE.match(text.lstrip())
-    )
-
-    if continues:
-        clauses.insert(0, previous.metadata["clauses"][-1])
-
-    return clauses
-
-
 def chunk_document(doc: DoclingDocument, source: str) -> list[Document]:
     """Split a parsed document into chunks with citation metadata.
 
-    Chunks start with their section headings, keep tables as Markdown and list
-    their clause numbers ("2.8.3") in `clauses`; `position` is the chunk's
-    place in the document. Tables of contents and chunks without pages are
-    skipped.
+    Chunks start with their section headings, keep tables as Markdown with the
+    table caption in every part of the table and list their clause numbers
+    ("2.8.3") in `clauses`; `position` is the chunk's place in the document.
+    Tables of contents and chunks without pages are skipped.
     """
     chunker = _chunker()
     chunks: list[Document] = []
+    captions = table_captions(doc)
 
     for chunk in chunker.chunk(doc):
         pages = sorted({p.page_no for item in chunk.meta.doc_items for p in item.prov})
@@ -74,7 +60,8 @@ def chunk_document(doc: DoclingDocument, source: str) -> list[Document]:
         section = " / ".join(headings)
         position = len(chunks)
         previous = chunks[-1] if chunks else None
-        clauses = _clauses(chunk.text, section, previous)
+        clauses = chunk_clauses(chunk.text, section, previous)
+        chunk = with_caption(chunk, captions)
 
         chunks.append(
             Document(
