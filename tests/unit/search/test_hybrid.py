@@ -22,19 +22,26 @@ def ids(chunks):
 
 @pytest.fixture
 def world(monkeypatch):
-    world = SimpleNamespace(by_clause=[], by_vector=[], by_text=[], calls=[])
+    world = SimpleNamespace(
+        by_clause=[], by_vector=[], by_text=[], calls=[], sources={}
+    )
 
-    def search_by_clause(settings, embedding_model, clause, limit):
+    def search_by_clause(*, settings, embedding_model, clause, limit, source):
         world.calls.append(("clause", settings, embedding_model, clause, limit))
+        world.sources["clause"] = source
         return world.by_clause
 
-    def search_by_vector(settings, embedding_model, vector, limit, max_distance):
+    def search_by_vector(
+        *, settings, embedding_model, vector, limit, max_distance, source
+    ):
         world.calls.append(("vector", settings, embedding_model, vector, limit))
         world.max_distance = max_distance
+        world.sources["vector"] = source
         return world.by_vector
 
-    def search_by_text(settings, embedding_model, query, limit, min_match):
+    def search_by_text(*, settings, embedding_model, query, limit, min_match, source):
         world.calls.append(("text", settings, embedding_model, query, limit, min_match))
+        world.sources["text"] = source
         return world.by_text
 
     monkeypatch.setattr(module, "search_by_clause", search_by_clause)
@@ -50,6 +57,12 @@ def test_both_searches_get_the_query_candidates_and_filters(world):
         ("text", SETTINGS, MODEL, QUERY, CANDIDATES, MIN_MATCH),
     ]
     assert world.max_distance == 0.45
+
+
+@pytest.mark.parametrize("source", [None, "ПР НК"])
+def test_every_search_gets_the_document_filter(world, source):
+    hybrid_search(SETTINGS, MODEL, "пункт 4.5", VECTOR, source=source)
+    assert world.sources == {"clause": source, "vector": source, "text": source}
 
 
 def test_exact_word_match_is_found_when_vectors_are_too_far(world):

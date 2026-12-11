@@ -12,6 +12,7 @@ pytestmark = pytest.mark.integration
 
 VECTORS = {"far": [0.0, 1.0], "near": [1.0, 0.0], "middle": [1.0, 1.0]}
 QUERY = [1.0, 0.0]
+INDEX_ROWS = 5000
 
 
 @pytest.fixture
@@ -36,12 +37,12 @@ def model(settings, new_model):
     return name
 
 
-def make_chunk(chunk_id):
+def make_chunk(chunk_id, source="ПР НК В.1"):
     return Document(
         id=chunk_id,
         page_content=f"текст {chunk_id}",
         metadata={
-            "source": "ПР НК В.1",
+            "source": source,
             "section": "Раздел 2 / Осмотр",
             "page": 3,
             "page_end": 4,
@@ -88,3 +89,27 @@ def test_only_the_requested_model_is_searched(settings, model, new_model):
     save_chunk(settings, other, [make_chunk("other")], [QUERY])
     assert ids(search_by_vector(settings, other, QUERY)) == ["other"]
     assert "other" not in ids(search_by_vector(settings, model, QUERY))
+
+
+@pytest.mark.parametrize("source", ["Инструкция № 808", "инструкция", "808"])
+def test_source_keeps_only_documents_whose_name_contains_it(
+    settings, new_model, source
+):
+    name = new_model()
+    chunks = [make_chunk("pr"), make_chunk("i808", "Инструкция № 808-2022 ПКБ ЦВ")]
+    save_chunk(settings, name, chunks, [QUERY, [1.0, 0.5]])
+    assert ids(search_by_vector(settings, name, QUERY, source=source)) == ["i808"]
+
+
+def test_unknown_source_finds_nothing(settings, model):
+    assert search_by_vector(settings, model, QUERY, source="ГОСТ") == []
+
+
+def test_source_finds_far_chunks_past_the_index_candidates(settings, new_model):
+    name = new_model()
+    near = [make_chunk(f"near-{i}") for i in range(INDEX_ROWS)]
+    far = [make_chunk(f"far-{i}", "Инструкция № 808") for i in range(3)]
+    vectors = [[1.0, i / INDEX_ROWS] for i in range(INDEX_ROWS)] + [[0.0, 1.0]] * 3
+    save_chunk(settings, name, near + far, vectors)
+    found = search_by_vector(settings, name, QUERY, source="808")
+    assert sorted(ids(found)) == ["far-0", "far-1", "far-2"]

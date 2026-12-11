@@ -22,13 +22,15 @@ def search_by_clause(
     embedding_model: str,
     clause: str,
     limit: int = 5,
+    source: str | None = None,
 ) -> list[Document]:
     """Return the chunks that contain the clause number ("2.8.3").
 
     Chunks come in document order, so a clause that runs over several chunks
     starts with the chunk where it begins. Each document gives at most `limit`
     chunks, so a long clause in one document does not hide the same number in
-    another. The list is empty if no chunk has the number.
+    another. The list is empty if no chunk has the number. With `source`, only
+    documents whose name contains it are searched.
 
     Raises:
         psycopg.errors.UndefinedTable: Nothing is indexed for this model yet.
@@ -42,6 +44,10 @@ def search_by_clause(
             ) AS place
             FROM {}
             WHERE clauses @> ARRAY[%(clause)s]
+              AND (
+                  %(source)s::text IS NULL
+                  OR strpos(lower(source), lower(%(source)s)) > 0
+              )
         ) AS found
         WHERE place <= %(limit)s
         ORDER BY source, position
@@ -51,7 +57,9 @@ def search_by_clause(
     with connect(settings) as conn:
         conn.read_only = True
         with conn.cursor(row_factory=dict_row) as cur:
-            rows = cur.execute(query, {"clause": clause, "limit": limit}).fetchall()
+            rows = cur.execute(
+                query, {"clause": clause, "limit": limit, "source": source}
+            ).fetchall()
 
     return [
         Document(id=row.pop("id"), page_content=row.pop("content"), metadata=row)

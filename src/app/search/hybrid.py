@@ -44,11 +44,13 @@ def hybrid_search(
     vector: list[float],
     limit: int = 5,
     max_distance: float | None = None,
+    source: str | None = None,
 ) -> list[Document]:
     """Return the chunks closest by meaning and by words, best first.
 
     Chunks with the clause the query names ("п. 2.8.3") come first; when several
     documents have that clause, the one ranked higher by meaning and words wins.
+    With `source`, only documents whose name contains it are searched.
     The list may be empty.
 
     Raises:
@@ -56,13 +58,31 @@ def hybrid_search(
     """
     clause = find_clause_number(query)
     by_clause = (
-        search_by_clause(settings, embedding_model, clause, limit) if clause else []
+        search_by_clause(
+            settings=settings,
+            embedding_model=embedding_model,
+            clause=clause,
+            limit=limit,
+            source=source,
+        )
+        if clause
+        else []
     )
     by_vector = search_by_vector(
-        settings, embedding_model, vector, limit=CANDIDATES, max_distance=max_distance
+        settings=settings,
+        embedding_model=embedding_model,
+        vector=vector,
+        limit=CANDIDATES,
+        max_distance=max_distance,
+        source=source,
     )
     by_text = search_by_text(
-        settings, embedding_model, query, limit=CANDIDATES, min_match=MIN_MATCH
+        settings=settings,
+        embedding_model=embedding_model,
+        query=query,
+        limit=CANDIDATES,
+        min_match=MIN_MATCH,
+        source=source,
     )
     ranked = rrf(by_vector, by_text, limit=CANDIDATES)
 

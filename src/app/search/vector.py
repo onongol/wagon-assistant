@@ -14,10 +14,12 @@ def search_by_vector(
     vector: list[float],
     limit: int = 5,
     max_distance: float | None = None,
+    source: str | None = None,
 ) -> list[Document]:
     """Return the chunks closest to the vector, nearest first.
 
     Chunks farther than `max_distance` are left out, so the list may be empty.
+    With `source`, only documents whose name contains it are searched.
 
     Raises:
         psycopg.errors.UndefinedTable: Nothing is indexed for this model yet.
@@ -27,6 +29,8 @@ def search_by_vector(
         SELECT id, source, section, page, page_end, content,
                embedding <=> %(vector)s AS distance
         FROM {}
+        WHERE %(source)s::text IS NULL
+           OR strpos(lower(source), lower(%(source)s)) > 0
         ORDER BY distance
         LIMIT %(limit)s
         """
@@ -35,9 +39,11 @@ def search_by_vector(
     with connect(settings) as conn:
         conn.read_only = True
         register_vector(conn)
+        conn.execute("SET LOCAL hnsw.iterative_scan = strict_order")
         with conn.cursor(row_factory=dict_row) as cur:
             rows = cur.execute(
-                query, {"vector": HalfVector(vector), "limit": limit}
+                query,
+                {"vector": HalfVector(vector), "limit": limit, "source": source},
             ).fetchall()
 
     return [

@@ -102,3 +102,18 @@ def test_only_the_requested_model_is_searched(settings, model, new_model):
     save_chunk(settings, other, [make_chunk(PR_NK, 1, 2, ["3.1"])], [[1.0, 0.0]])
     assert ids(search_by_clause(settings, other, "3.1")) == [f"{PR_NK}:1"]
     assert f"{PR_NK}:1" not in ids(search_by_clause(settings, model, "3.1"))
+
+
+@pytest.mark.parametrize("source", ["ПР НК", "пр нк", "В.1"])
+def test_source_keeps_only_documents_whose_name_contains_it(settings, model, source):
+    found = search_by_clause(settings, model, "4.5", source=source)
+    assert ids(found) == [f"{PR_NK}:9", f"{PR_NK}:40"]
+
+
+def test_unknown_source_finds_nothing(settings, model):
+    assert search_by_clause(settings, model, "4.5", source="ГОСТ") == []
+
+
+def test_limit_counts_only_chunks_of_the_source(settings, model):
+    found = search_by_clause(settings, model, "4.5", limit=1, source="808")
+    assert ids(found) == [f"{I808}:50"]
