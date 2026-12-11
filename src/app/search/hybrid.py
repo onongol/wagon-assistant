@@ -10,6 +10,23 @@ CANDIDATES = 20
 MIN_MATCH = 0.5
 
 
+def order_sources_by_rank(
+    chunks: list[Document], ranked: list[Document]
+) -> list[Document]:
+    """Order `chunks` by where their source first shows up in `ranked`.
+
+    Chunks of one source keep their order; sources missing from `ranked` go last.
+    """
+    source_place: dict[str, int] = {}
+    for place, doc in enumerate(ranked):
+        source_place.setdefault(doc.metadata.get("source"), place)
+
+    return sorted(
+        chunks,
+        key=lambda doc: source_place.get(doc.metadata.get("source"), len(ranked)),
+    )
+
+
 def pin_first(
     pinned: list[Document], ranked: list[Document], limit: int
 ) -> list[Document]:
@@ -30,7 +47,8 @@ def hybrid_search(
 ) -> list[Document]:
     """Return the chunks closest by meaning and by words, best first.
 
-    Chunks with the clause the query names ("п. 2.8.3") come first.
+    Chunks with the clause the query names ("п. 2.8.3") come first; when several
+    documents have that clause, the one ranked higher by meaning and words wins.
     The list may be empty.
 
     Raises:
@@ -46,5 +64,6 @@ def hybrid_search(
     by_text = search_by_text(
         settings, embedding_model, query, limit=CANDIDATES, min_match=MIN_MATCH
     )
+    ranked = rrf(by_vector, by_text, limit=CANDIDATES)
 
-    return pin_first(by_clause, rrf(by_vector, by_text, limit=limit), limit)
+    return pin_first(order_sources_by_rank(by_clause, ranked), ranked, limit)

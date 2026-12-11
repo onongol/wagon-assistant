@@ -72,6 +72,42 @@ def test_clause_chunks_come_before_hybrid_ones(world):
     assert ids(found) == ["clause", "text"]
 
 
+def test_clause_chunks_of_the_better_ranked_document_come_first(world):
+    world.by_clause = [
+        chunk("808:1", source="808"),
+        chunk("808:2", source="808"),
+        chunk("pr:1", source="ПР НК"),
+    ]
+    world.by_text = [chunk("pr:9", source="ПР НК"), chunk("808:9", source="808")]
+    found = hybrid_search(SETTINGS, MODEL, "пункт 4.5", VECTOR, limit=3)
+    assert ids(found) == ["pr:1", "808:1", "808:2"]
+
+
+def test_sources_go_in_order_of_their_first_ranked_chunk():
+    chunks = [
+        chunk("a:1", source="a"),
+        chunk("b:1", source="b"),
+        chunk("c:1", source="c"),
+    ]
+    ranked = [chunk("c:9", source="c"), chunk("a:9", source="a")]
+    assert ids(module.order_sources_by_rank(chunks, ranked)) == ["c:1", "a:1", "b:1"]
+
+
+def test_chunks_of_one_source_keep_their_order():
+    chunks = [
+        chunk("a:2", source="a"),
+        chunk("b:1", source="b"),
+        chunk("a:5", source="a"),
+    ]
+    ranked = [chunk("a:9", source="a"), chunk("b:9", source="b")]
+    assert ids(module.order_sources_by_rank(chunks, ranked)) == ["a:2", "a:5", "b:1"]
+
+
+def test_sources_missing_from_ranking_keep_their_order_at_the_end():
+    chunks = [chunk("x:1", source="x"), chunk("y:1", source="y")]
+    assert ids(module.order_sources_by_rank(chunks, [])) == ["x:1", "y:1"]
+
+
 def test_pinned_go_first_without_repeats():
     pinned = [chunk("a"), chunk("b")]
     ranked = [chunk("b"), chunk("c"), chunk("a"), chunk("d")]

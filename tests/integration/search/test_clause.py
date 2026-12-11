@@ -78,8 +78,8 @@ def test_only_the_exact_number_matches(settings, model, clause):
     assert search_by_clause(settings, model, clause) == []
 
 
-def test_limit_cuts_the_list(settings, model):
-    assert ids(search_by_clause(settings, model, "4.5", limit=2)) == [
+def test_limit_applies_to_each_document(settings, model):
+    assert ids(search_by_clause(settings, model, "4.5", limit=1)) == [
         f"{I808}:50",
         f"{PR_NK}:9",
     ]

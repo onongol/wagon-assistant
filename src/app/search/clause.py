@@ -26,8 +26,9 @@ def search_by_clause(
     """Return the chunks that contain the clause number ("2.8.3").
 
     Chunks come in document order, so a clause that runs over several chunks
-    starts with the chunk where it begins. The list is empty if no chunk has
-    the number.
+    starts with the chunk where it begins. Each document gives at most `limit`
+    chunks, so a long clause in one document does not hide the same number in
+    another. The list is empty if no chunk has the number.
 
     Raises:
         psycopg.errors.UndefinedTable: Nothing is indexed for this model yet.
@@ -35,10 +36,15 @@ def search_by_clause(
     query = sql.SQL(
         """
         SELECT id, source, section, page, page_end, content
-        FROM {}
-        WHERE clauses @> ARRAY[%(clause)s]
+        FROM (
+            SELECT *, row_number() OVER (
+                PARTITION BY source ORDER BY position
+            ) AS place
+            FROM {}
+            WHERE clauses @> ARRAY[%(clause)s]
+        ) AS found
+        WHERE place <= %(limit)s
         ORDER BY source, position
-        LIMIT %(limit)s
         """
     ).format(table_name(embedding_model))
 
