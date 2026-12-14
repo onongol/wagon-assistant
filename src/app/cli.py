@@ -1,12 +1,12 @@
 import asyncio
 import signal
 
-from langchain_core.messages import AIMessage
 from langgraph.graph.state import CompiledStateGraph
 
 from app.agent import open_agent
 from app.config import get_settings
 from app.llm import get_chat_model
+from app.search.sources import cite
 
 THREAD = {"configurable": {"thread_id": "terminal"}}
 
@@ -25,12 +25,9 @@ def read_question() -> str:
 
 async def print_answer(agent: CompiledStateGraph, question: str) -> None:
     print("Модель: ", end="", flush=True)
-    async for message, _ in agent.astream(
-        {"messages": [("user", question)]}, THREAD, stream_mode="messages"
-    ):
-        if isinstance(message, AIMessage):
-            print(message.text, end="", flush=True)
-    print()
+    result = await agent.ainvoke({"messages": [("user", question)]}, THREAD)
+    messages = result["messages"]
+    print(cite(messages, messages[-1].text).text)
 
 
 async def run_chat() -> None:

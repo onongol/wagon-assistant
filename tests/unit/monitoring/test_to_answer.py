@@ -1,11 +1,12 @@
 from langchain_core.messages import AIMessage, ToolMessage
 
 from app.monitoring.to_answer import to_answer
-from app.search.sources import CitationCheck, Source
+from app.search.sources import CitedAnswer, Source
 
 CV = Source(document="ЦВ-944", page=5, page_end=5)
-FAKE = Source(document="ЦВ-944", page=99, page_end=99)
-NO_CITATIONS = CitationCheck(citations=[], sources=[], unsupported=[])
+NO_CITATIONS = CitedAnswer(
+    text="Не менее 25 мм", citations=[], sources=[], unsupported=[]
+)
 
 
 def search_call(call_id):
@@ -37,8 +38,8 @@ def two_searches():
     ]
 
 
-def make_answer(turn, citations=NO_CITATIONS):
-    return to_answer("thread-1", "А под погрузку?", turn, "ollama:test", 2.5, citations)
+def make_answer(turn, cited=NO_CITATIONS):
+    return to_answer("thread-1", "А под погрузку?", turn, "ollama:test", 2.5, cited)
 
 
 def test_copies_thread_question_model_and_time():
@@ -51,8 +52,15 @@ def test_copies_thread_question_model_and_time():
     )
 
 
-def test_takes_text_of_last_message():
-    assert make_answer(two_searches()).answer == "Не менее 25 мм"
+def test_takes_text_with_citations_as_the_user_sees_it():
+    cited = CitedAnswer(
+        text="Не менее 25 мм [ЦВ-944, стр. 5]",
+        citations=["bbbbbb"],
+        sources=[CV],
+        unsupported=[],
+    )
+    turn = [final_answer("Не менее 25 мм [bbbbbb]")]
+    assert make_answer(turn, cited).answer == "Не менее 25 мм [ЦВ-944, стр. 5]"
 
 
 def test_sums_tokens_over_every_model_call():
@@ -80,6 +88,8 @@ def test_gives_each_answer_new_id():
 
 
 def test_counts_citations_and_unsupported_ones():
-    citations = CitationCheck(citations=[CV, FAKE], sources=[CV], unsupported=[FAKE])
-    answer = make_answer([final_answer()], citations)
+    cited = CitedAnswer(
+        text="", citations=["bbbbbb", "ffffff"], sources=[CV], unsupported=["ffffff"]
+    )
+    answer = make_answer([final_answer()], cited)
     assert (answer.citations, answer.unsupported_citations) == (2, 1)
