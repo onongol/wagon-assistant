@@ -46,6 +46,12 @@ def test_chunk_without_id_has_no_citation_number():
         chunk_id(Document(page_content="текст"))
 
 
+@pytest.mark.parametrize("stored_id", ["ЦВ-944:7", "3f9a0c", "3F9A0C" + "0" * 26])
+def test_chunk_id_rejects_ids_that_are_not_content_hashes(stored_id):
+    with pytest.raises(ValueError, match="make ingest"):
+        chunk_id(Document(id=stored_id, page_content="текст"))
+
+
 @pytest.mark.parametrize(
     ("page_end", "heading"), [(5, "ЦВ-944, стр. 5"), (6, "ЦВ-944, стр. 5–6")]
 )
