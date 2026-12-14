@@ -22,6 +22,8 @@ class Answer:
     input_tokens: int
     output_tokens: int
     search_calls: int
+    citations: int
+    unsupported_citations: int
 
 
 def save_answer(settings: DatabaseSettings, answer: Answer) -> None:
@@ -30,12 +32,13 @@ def save_answer(settings: DatabaseSettings, answer: Answer) -> None:
             """
             INSERT INTO answers (
                 id, thread_id, question, answer, model, response_time,
-                input_tokens, output_tokens, search_calls
+                input_tokens, output_tokens, search_calls, citations,
+                unsupported_citations
             )
             VALUES (
                 %(id)s, %(thread_id)s, %(question)s, %(answer)s, %(model)s,
                 %(response_time)s, %(input_tokens)s, %(output_tokens)s,
-                %(search_calls)s
+                %(search_calls)s, %(citations)s, %(unsupported_citations)s
             )
             """,
             asdict(answer),

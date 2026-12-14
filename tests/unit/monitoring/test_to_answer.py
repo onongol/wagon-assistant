@@ -1,6 +1,11 @@
 from langchain_core.messages import AIMessage, ToolMessage
 
 from app.monitoring.to_answer import to_answer
+from app.search.sources import CitationCheck, Source
+
+CV = Source(document="ЦВ-944", page=5, page_end=5)
+FAKE = Source(document="ЦВ-944", page=99, page_end=99)
+NO_CITATIONS = CitationCheck(citations=[], sources=[], unsupported=[])
 
 
 def search_call(call_id):
@@ -32,8 +37,8 @@ def two_searches():
     ]
 
 
-def make_answer(turn):
-    return to_answer("thread-1", "А под погрузку?", turn, "ollama:test", 2.5)
+def make_answer(turn, citations=NO_CITATIONS):
+    return to_answer("thread-1", "А под погрузку?", turn, "ollama:test", 2.5, citations)
 
 
 def test_copies_thread_question_model_and_time():
@@ -72,3 +77,9 @@ def test_without_usage_metadata_counts_zero_tokens():
 def test_gives_each_answer_new_id():
     turn = [final_answer()]
     assert make_answer(turn).id != make_answer(turn).id
+
+
+def test_counts_citations_and_unsupported_ones():
+    citations = CitationCheck(citations=[CV, FAKE], sources=[CV], unsupported=[FAKE])
+    answer = make_answer([final_answer()], citations)
+    assert (answer.citations, answer.unsupported_citations) == (2, 1)

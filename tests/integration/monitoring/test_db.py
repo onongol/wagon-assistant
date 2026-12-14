@@ -35,6 +35,8 @@ def make_answer(question="Какая толщина гребня?"):
         input_tokens=100,
         output_tokens=20,
         search_calls=2,
+        citations=1,
+        unsupported_citations=0,
     )
 
 
@@ -42,7 +44,8 @@ def read_answers(settings):
     with connect(settings) as conn:
         return conn.execute(
             "SELECT id, thread_id, question, answer, model, response_time, "
-            "input_tokens, output_tokens, search_calls, relevance, "
+            "input_tokens, output_tokens, search_calls, citations, "
+            "unsupported_citations, relevance, "
             "relevance_explanation FROM answers ORDER BY created_at"
         ).fetchall()
 
@@ -69,6 +72,8 @@ def test_save_answer_stores_every_field_without_relevance(settings):
             100,
             20,
             2,
+            1,
+            0,
             None,
             None,
         )
@@ -91,7 +96,7 @@ def test_save_relevance_updates_only_that_answer(settings):
     save_answer(settings, judged)
     save_answer(settings, other)
     save_relevance(settings, judged.id, "RELEVANT", "Отвечает на вопрос.")
-    relevance = {row[0]: (row[9], row[10]) for row in read_answers(settings)}
+    relevance = {row[0]: (row[11], row[12]) for row in read_answers(settings)}
     assert relevance == {
         judged.id: ("RELEVANT", "Отвечает на вопрос."),
         other.id: (None, None),

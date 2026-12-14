@@ -54,7 +54,9 @@ async def chat(
 
     turn = current_turn(result["messages"])
     citations = check_citations(result["messages"], turn[-1].text)
-    answer = to_answer(body.thread_id, body.question, turn, model_name, seconds)
+    answer = to_answer(
+        body.thread_id, body.question, turn, model_name, seconds, citations
+    )
     await asyncio.to_thread(save_answer, db_settings, answer)
     background_tasks.add_task(judge_answer, judge, db_settings, answer)
 
