@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict
 
 ID_LENGTH = 6
 ID = rf"[0-9a-f]{{{ID_LENGTH}}}"
+STORED_ID = re.compile(r"[0-9a-f]{32}")
 CITED_IDS = rf"\[\s*(?P<ids>{ID}(?:\s*[,;]\s*{ID})*)\s*\]"
 PAGE_OR_CLAUSE = r"\b(?:стр\.?|с\.|п\.|пункт\w*)\s*\d"
 ID_SEPARATOR = re.compile(r"\s*[,;]\s*")
@@ -43,6 +44,10 @@ class FoundSource(Source):
 def chunk_id(chunk: Document) -> str:
     if not chunk.id:
         raise ValueError("Chunk has no id")
+    if not STORED_ID.fullmatch(chunk.id):
+        raise ValueError(
+            f"Chunk id {chunk.id!r} is not a content hash: re-run `make ingest`"
+        )
     return chunk.id[:ID_LENGTH]
 
 
