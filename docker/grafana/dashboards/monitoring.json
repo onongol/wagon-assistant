@@ -20,7 +20,7 @@
           "editorMode": "code",
           "rawQuery": true,
           "format": "table",
-          "rawSql": "SELECT created_at AS \"Время\", question AS \"Вопрос\", answer AS \"Ответ\", relevance AS \"Релевантность\", round(response_time::numeric, 1) AS \"Секунды\", search_calls AS \"Поисков\" FROM answers WHERE $__timeFilter(created_at) ORDER BY created_at DESC LIMIT 20"
+          "rawSql": "SELECT created_at AS \"Время\", question AS \"Вопрос\", answer AS \"Ответ\", relevance AS \"Релевантность\", round(response_time::numeric, 1) AS \"Секунды\", search_calls AS \"Поисков\", unsupported_citations AS \"Неподтв. ссылок\" FROM answers WHERE $__timeFilter(created_at) ORDER BY created_at DESC LIMIT 20"
         }
       ]
     },
@@ -135,7 +135,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "Вызовы поиска за ход",
-      "gridPos": {"x": 0, "y": 24, "w": 24, "h": 8},
+      "gridPos": {"x": 0, "y": 24, "w": 16, "h": 8},
       "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
       "fieldConfig": {"defaults": {"decimals": 0, "custom": {"drawStyle": "points", "pointSize": 8}}, "overrides": []},
       "targets": [
@@ -146,6 +146,37 @@
           "rawQuery": true,
           "format": "time_series",
           "rawSql": "SELECT created_at AS time, search_calls AS \"Вызовы поиска\" FROM answers WHERE $__timeFilter(created_at) ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Подтверждённые ссылки",
+      "description": "Доля ссылок в ответах, которые подтверждаются найденными фрагментами",
+      "gridPos": {"x": 16, "y": 24, "w": 8, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+      "options": {
+        "reduceOptions": {"values": false, "calcs": ["lastNotNull"], "fields": ""},
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "orange", "value": 90}, {"color": "green", "value": 100}]}
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT 100.0 * sum(citations - unsupported_citations) / nullif(sum(citations), 0) AS \"Подтверждено\" FROM answers WHERE $__timeFilter(created_at)"
         }
       ]
     }
