@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     embedding_model: str
 
     llm_timeout: float = Field(default=180.0, gt=0)
+    structured_output: bool = False
 
     google_api_key: SecretStr | None = None
     gemini_embedding_dimensions: int | None = Field(default=None, gt=0)

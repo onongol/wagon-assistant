@@ -3,7 +3,7 @@ import signal
 
 from langgraph.graph.state import CompiledStateGraph
 
-from app.agent import open_agent
+from app.agent import answer_of, open_agent
 from app.config import get_settings
 from app.llm import get_chat_model
 from app.search.sources import cite
@@ -26,12 +26,15 @@ def read_question() -> str:
 async def print_answer(agent: CompiledStateGraph, question: str) -> None:
     print("Модель: ", end="", flush=True)
     result = await agent.ainvoke({"messages": [("user", question)]}, THREAD)
-    messages = result["messages"]
-    print(cite(messages, messages[-1].text).text)
+    answer, _ = answer_of(result)
+    print(cite(result["messages"], answer.answer).text)
 
 
 async def run_chat() -> None:
-    async with open_agent(get_chat_model(get_settings())) as agent:
+    settings = get_settings()
+    async with open_agent(
+        get_chat_model(settings), settings.structured_output
+    ) as agent:
         while (question := read_question()) not in ("", "exit"):
             await print_answer(agent, question)
 

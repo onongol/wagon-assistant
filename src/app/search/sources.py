@@ -1,10 +1,10 @@
 import hashlib
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 
 from langchain_core.documents import Document
 from langchain_core.messages import BaseMessage, ToolMessage
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 ID_LENGTH = 6
 ID = rf"[0-9a-f]{{{ID_LENGTH}}}"
@@ -12,6 +12,8 @@ CITED_IDS = rf"\[\s*(?P<ids>{ID}(?:\s*[,;]\s*{ID})*)\s*\]"
 PAGE_OR_CLAUSE = r"\b(?:стр\.?|с\.|п\.|пункт\w*)\s*\d"
 ID_SEPARATOR = re.compile(r"\s*[,;]\s*")
 UNSUPPORTED = "(источник не подтверждён)"
+ELLIPSIS = re.compile(r"\.{3,}|…")
+QUOTE_MARKS = " «»\"„“”'"
 
 
 class Source(BaseModel):
@@ -35,6 +37,7 @@ class Source(BaseModel):
 
 class FoundSource(Source):
     id: str
+    text: str
 
     @property
     def heading(self) -> str:
@@ -51,22 +54,34 @@ def source_of(chunk: Document) -> Source:
 
 
 def found_source_of(chunk: Document) -> FoundSource:
-    return FoundSource(id=chunk_id(chunk), **source_of(chunk).model_dump())
+    return FoundSource(
+        id=chunk_id(chunk), text=chunk.page_content, **source_of(chunk).model_dump()
+    )
 
 
-def found_sources(messages: Sequence[BaseMessage]) -> dict[str, Source]:
-    found = {}
+def _found_items(messages: Sequence[BaseMessage]) -> Iterator[dict]:
     for message in messages:
-        if not (
+        if (
             isinstance(message, ToolMessage)
             and message.name == "search_docs"
             and message.artifact
         ):
-            continue
-        content = message.artifact.get("structured_content") or {}
-        for item in content.get("sources", []):
-            found[item["id"]] = Source.model_validate(item)
-    return found
+            content = message.artifact.get("structured_content") or {}
+            yield from content.get("sources", [])
+
+
+def found_sources(messages: Sequence[BaseMessage]) -> dict[str, Source]:
+    return {item["id"]: Source.model_validate(item) for item in _found_items(messages)}
+
+
+def _normalized(text: str) -> str:
+    return " ".join(text.casefold().replace("ё", "е").split())
+
+
+def quoted(quote: str, text: str) -> bool:
+    parts = [_normalized(part.strip(QUOTE_MARKS)) for part in ELLIPSIS.split(quote)]
+    parts = [part for part in parts if part]
+    return bool(parts) and all(part in _normalized(text) for part in parts)
 
 
 def supports(source: Source, citation: Source) -> bool:
@@ -94,10 +109,16 @@ class CitedAnswer(BaseModel):
     citations: list[str]
     sources: list[Source]
     unsupported: list[str]
+    unquoted: list[str] = Field(default_factory=list)
 
 
-def cite(messages: Sequence[BaseMessage], answer: str) -> CitedAnswer:
+def cite(
+    messages: Sequence[BaseMessage],
+    answer: str,
+    quotes: Mapping[str, Sequence[str]] | None = None,
+) -> CitedAnswer:
     found = found_sources(messages)
+    texts = {item["id"]: item.get("text", "") for item in _found_items(messages)}
     cited: list[tuple[str, Source | None]] = []
 
     def render(match: re.Match[str]) -> str:
@@ -112,9 +133,21 @@ def cite(messages: Sequence[BaseMessage], answer: str) -> CitedAnswer:
         )
 
     pattern = citation_pattern(source.document for source in found.values())
+    text = pattern.sub(render, answer)
+    backed = dict.fromkeys(c for c, source in cited if source)
+    unquoted = []
+    if quotes is not None:
+        quotes = {cited_id.lower(): given for cited_id, given in quotes.items()}
+        unquoted = [
+            cited_id
+            for cited_id in backed
+            if not quotes.get(cited_id)
+            or not all(quoted(q, texts[cited_id]) for q in quotes[cited_id])
+        ]
     return CitedAnswer(
-        text=pattern.sub(render, answer),
+        text=text,
         citations=list(dict.fromkeys(citation for citation, _ in cited)),
         sources=list(dict.fromkeys(source for _, source in cited if source)),
         unsupported=list(dict.fromkeys(c for c, source in cited if source is None)),
+        unquoted=unquoted,
     )

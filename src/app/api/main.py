@@ -20,7 +20,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[State]:
     db_settings = get_database_settings()
     await asyncio.to_thread(create_table, db_settings)
     model = get_chat_model(settings)
-    async with open_agent(model) as agent:
+    async with open_agent(model, settings.structured_output) as agent:
         yield {
             "agent": agent,
             "judge": get_judge(model),

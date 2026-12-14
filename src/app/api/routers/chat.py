@@ -8,6 +8,7 @@ from langchain_core.runnables import Runnable
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
 
+from app.agent import answer_of
 from app.api.dependencies import get_agent, get_db_settings, get_judge, get_model_name
 from app.db.config import DatabaseSettings
 from app.monitoring.current_turn import current_turn
@@ -53,16 +54,18 @@ async def chat(
     seconds = time.perf_counter() - started
 
     turn = current_turn(result["messages"])
-    cited = cite(result["messages"], turn[-1].text)
-    answer = to_answer(body.thread_id, body.question, turn, model_name, seconds, cited)
-    await asyncio.to_thread(save_answer, db_settings, answer)
-    background_tasks.add_task(judge_answer, judge, db_settings, answer)
+    answer, structured = answer_of(result)
+    quotes = answer.quotes if structured else None
+    cited = cite(result["messages"], answer.answer, quotes)
+    saved = to_answer(body.thread_id, body.question, turn, model_name, seconds, cited)
+    await asyncio.to_thread(save_answer, db_settings, saved)
+    background_tasks.add_task(judge_answer, judge, db_settings, saved)
 
     return ChatAnswer(
-        answer_id=answer.id,
+        answer_id=saved.id,
         thread_id=body.thread_id,
         question=body.question,
-        answer=answer.answer,
+        answer=saved.answer,
         sources=cited.sources,
         unsupported_citations=cited.unsupported,
     )

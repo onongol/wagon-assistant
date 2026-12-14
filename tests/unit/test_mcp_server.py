@@ -106,8 +106,20 @@ def test_sources_of_every_found_chunk_are_returned_as_structured_content(world):
     document = {"document": "ПР НК В.1"}
     assert result.structuredContent == {
         "sources": [
-            {"id": chunk_id(first), **document, "page": 40, "page_end": 42},
-            {"id": chunk_id(second), **document, "page": 5, "page_end": 5},
+            {
+                "id": chunk_id(first),
+                **document,
+                "page": 40,
+                "page_end": 42,
+                "text": "первый",
+            },
+            {
+                "id": chunk_id(second),
+                **document,
+                "page": 5,
+                "page_end": 5,
+                "text": "второй",
+            },
         ]
     }
 

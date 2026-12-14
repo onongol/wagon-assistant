@@ -11,16 +11,20 @@ from app.search.sources import (
     cite,
     found_source_of,
     found_sources,
+    quoted,
 )
 
 PR_NK = Source(document="ПР НК В.1", page=18, page_end=20)
 CV = Source(document="ЦВ-944", page=5, page_end=5)
 FOUND = {"aaaaaa": PR_NK, "bbbbbb": CV, "cccccc": CV}
+CV_TEXT = "Толщина гребня должна быть не менее 25 мм.\nКолёсная пара бракуется."
 
 
 def search_result(found=FOUND, name="search_docs"):
     sources = [
-        FoundSource(id=i, **source.model_dump()).model_dump()
+        FoundSource(
+            id=i, text=CV_TEXT if source == CV else "", **source.model_dump()
+        ).model_dump()
         for i, source in found.items()
     ]
     return ToolMessage(
@@ -45,12 +49,12 @@ def test_chunk_id_is_short_stable_and_differs_between_chunks():
 def test_found_source_of_chunk_is_headed_by_its_id_and_place(page_end, heading):
     chunk = Document(
         id="ЦВ-944:7",
-        page_content="",
+        page_content="Осмотр",
         metadata={"source": "ЦВ-944", "page": 5, "page_end": page_end},
     )
     found = found_source_of(chunk)
     assert found == FoundSource(
-        id=chunk_id(chunk), document="ЦВ-944", page=5, page_end=page_end
+        id=chunk_id(chunk), text="Осмотр", document="ЦВ-944", page=5, page_end=page_end
     )
     assert found.heading == f"[{chunk_id(chunk)}] {heading}"
 
@@ -58,7 +62,7 @@ def test_found_source_of_chunk_is_headed_by_its_id_and_place(page_end, heading):
 def test_found_sources_read_back_what_found_source_of_gives():
     chunk = Document(
         id="ЦВ-944:7",
-        page_content="",
+        page_content=CV_TEXT,
         metadata={"source": "ЦВ-944", "page": 5, "page_end": 5},
     )
     found = found_source_of(chunk)
@@ -69,6 +73,8 @@ def test_found_sources_read_back_what_found_source_of_gives():
         artifact={"structured_content": {"sources": [found.model_dump()]}},
     )
     assert found_sources([message]) == {found.id: CV}
+    cited = cite([message], f"[{found.id}]", {found.id: ["не менее 25 мм"]})
+    assert cited.unquoted == []
 
 
 def test_found_sources_are_keyed_by_id_across_searches():
@@ -167,3 +173,58 @@ def test_answer_without_citations_is_left_as_is():
     answer = "Не нашёл в документации."
     cited = cite([search_result({"bbbbbb": CV})], answer)
     assert cited == CitedAnswer(text=answer, citations=[], sources=[], unsupported=[])
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "не менее 25 мм",
+        "НЕ МЕНЕЕ  25 мм",
+        "«колесная пара бракуется»",
+        "Толщина гребня ... 25 мм",
+        "Толщина гребня … 25 мм",
+    ],
+)
+def test_quote_found_in_text_ignoring_case_spaces_yo_and_quote_marks(quote):
+    assert quoted(quote, CV_TEXT)
+
+
+@pytest.mark.parametrize("quote", ["не менее 30 мм", "", "  ", "...", "«»"])
+def test_quote_not_in_text_or_empty_is_not_found(quote):
+    assert not quoted(quote, CV_TEXT)
+
+
+@pytest.mark.parametrize(
+    ("quotes", "unquoted"),
+    [
+        ({"bbbbbb": ["не менее 25 мм"]}, []),
+        ({"BBBBBB": ["не менее 25 мм", "бракуется"]}, []),
+        ({"bbbbbb": ["не менее 25 мм", "не менее 30 мм"]}, ["bbbbbb"]),
+        ({"bbbbbb": []}, ["bbbbbb"]),
+        ({}, ["bbbbbb"]),
+    ],
+)
+def test_cited_fragment_without_its_quote_is_unquoted(quotes, unquoted):
+    cited = cite([search_result({"bbbbbb": CV})], "Норма [bbbbbb].", quotes)
+    assert cited.unquoted == unquoted
+
+
+def test_without_quotes_nothing_is_checked():
+    assert cite([search_result({"bbbbbb": CV})], "Норма [bbbbbb].").unquoted == []
+
+
+def test_only_found_citations_are_checked_for_quotes():
+    cited = cite([search_result({"bbbbbb": CV})], "[bbbbbb] и [ffffff].", {})
+    assert (cited.unquoted, cited.unsupported) == (["bbbbbb"], ["ffffff"])
+
+
+def test_fragment_without_text_cannot_confirm_a_quote():
+    item = {"id": "bbbbbb", **CV.model_dump()}
+    message = ToolMessage(
+        "текст",
+        tool_call_id="1",
+        name="search_docs",
+        artifact={"structured_content": {"sources": [item]}},
+    )
+    cited = cite([message], "Норма [bbbbbb].", {"bbbbbb": ["не менее 25 мм"]})
+    assert cited.unquoted == ["bbbbbb"]
