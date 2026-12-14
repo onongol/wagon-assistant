@@ -6,6 +6,7 @@ from langchain_core.documents import Document
 from mcp.server.fastmcp.exceptions import ToolError
 
 from app import mcp_server
+from app.ingest.chunk import chunk_key
 from app.search.sources import chunk_id
 
 VECTOR = [1.0, 2.0]
@@ -13,7 +14,7 @@ VECTOR = [1.0, 2.0]
 
 def make_chunk(text, page=18, page_end=18):
     return Document(
-        id=text,
+        id=chunk_key("ПР НК В.1", text),
         page_content=text,
         metadata={"source": "ПР НК В.1", "page": page, "page_end": page_end},
     )

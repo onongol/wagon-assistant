@@ -2,6 +2,7 @@ import pytest
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, ToolMessage
 
+from app.ingest.chunk import chunk_key
 from app.search.sources import (
     UNSUPPORTED,
     CitedAnswer,
@@ -16,6 +17,7 @@ from app.search.sources import (
 PR_NK = Source(document="ПР НК В.1", page=18, page_end=20)
 CV = Source(document="ЦВ-944", page=5, page_end=5)
 FOUND = {"aaaaaa": PR_NK, "bbbbbb": CV, "cccccc": CV}
+CV_ID = chunk_key("ЦВ-944", "Осмотр")
 
 
 def search_result(found=FOUND, name="search_docs"):
@@ -31,12 +33,17 @@ def search_result(found=FOUND, name="search_docs"):
     )
 
 
-def test_chunk_id_is_short_stable_and_differs_between_chunks():
-    first = Document(id="ПР НК В.1:1", page_content="")
-    second = Document(id="ПР НК В.1:2", page_content="")
+def test_chunk_id_is_the_start_of_the_stored_id():
+    first = Document(id=chunk_key("ПР НК В.1", "первый"), page_content="первый")
+    second = Document(id=chunk_key("ПР НК В.1", "второй"), page_content="второй")
+    assert chunk_id(first) == first.id[:6]
     assert len(chunk_id(first)) == 6
-    assert chunk_id(first) == chunk_id(Document(id="ПР НК В.1:1", page_content="x"))
     assert chunk_id(first) != chunk_id(second)
+
+
+def test_chunk_without_id_has_no_citation_number():
+    with pytest.raises(ValueError, match="no id"):
+        chunk_id(Document(page_content="текст"))
 
 
 @pytest.mark.parametrize(
@@ -44,8 +51,8 @@ def test_chunk_id_is_short_stable_and_differs_between_chunks():
 )
 def test_found_source_of_chunk_is_headed_by_its_id_and_place(page_end, heading):
     chunk = Document(
-        id="ЦВ-944:7",
-        page_content="",
+        id=CV_ID,
+        page_content="Осмотр",
         metadata={"source": "ЦВ-944", "page": 5, "page_end": page_end},
     )
     found = found_source_of(chunk)
@@ -57,8 +64,8 @@ def test_found_source_of_chunk_is_headed_by_its_id_and_place(page_end, heading):
 
 def test_found_sources_read_back_what_found_source_of_gives():
     chunk = Document(
-        id="ЦВ-944:7",
-        page_content="",
+        id=CV_ID,
+        page_content="Осмотр",
         metadata={"source": "ЦВ-944", "page": 5, "page_end": 5},
     )
     found = found_source_of(chunk)

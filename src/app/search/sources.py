@@ -1,4 +1,3 @@
-import hashlib
 import re
 from collections.abc import Iterable, Sequence
 
@@ -42,7 +41,9 @@ class FoundSource(Source):
 
 
 def chunk_id(chunk: Document) -> str:
-    return hashlib.sha256(str(chunk.id).encode()).hexdigest()[:ID_LENGTH]
+    if not chunk.id:
+        raise ValueError("Chunk has no id")
+    return chunk.id[:ID_LENGTH]
 
 
 def source_of(chunk: Document) -> Source:
