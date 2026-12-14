@@ -9,6 +9,7 @@ CITATION = re.compile(
     r"\[(?P<document>[^\[\]]+?),\s*стр\.\s*"
     r"(?P<page>\d+)(?:\s*[–-]\s*(?P<page_end>\d+))?\]"
 )
+UNSUPPORTED = "(источник не подтверждён)"
 
 
 class Source(BaseModel):
@@ -42,15 +43,16 @@ def _found_sources(messages: Sequence[BaseMessage]) -> list[Source]:
     ]
 
 
+def _citation(match: re.Match[str]) -> Source:
+    return Source(
+        document=match["document"],
+        page=int(match["page"]),
+        page_end=int(match["page_end"] or match["page"]),
+    )
+
+
 def _citations(answer: str) -> list[Source]:
-    return [
-        Source(
-            document=match["document"],
-            page=int(match["page"]),
-            page_end=int(match["page_end"] or match["page"]),
-        )
-        for match in CITATION.finditer(answer)
-    ]
+    return [_citation(match) for match in CITATION.finditer(answer)]
 
 
 def _same_document(first: str, second: str) -> bool:
@@ -65,13 +67,33 @@ def _supports(source: Source, citation: Source) -> bool:
     )
 
 
-def cited_sources(messages: Sequence[BaseMessage], answer: str) -> list[Source]:
+class CitationCheck(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    citations: list[Source]
+    sources: list[Source]
+    unsupported: list[Source]
+
+
+def check_citations(messages: Sequence[BaseMessage], answer: str) -> CitationCheck:
     found = list(dict.fromkeys(_found_sources(messages)))
-    cited = []
+    citations = list(dict.fromkeys(_citations(answer)))
+    sources = []
+    unsupported = []
 
-    for citation in _citations(answer):
-        for source in found:
-            if source not in cited and _supports(source, citation):
-                cited.append(source)
+    for citation in citations:
+        backing = [source for source in found if _supports(source, citation)]
+        if not backing:
+            unsupported.append(citation)
+        sources.extend(source for source in backing if source not in sources)
 
-    return cited
+    return CitationCheck(citations=citations, sources=sources, unsupported=unsupported)
+
+
+def mark_unsupported(answer: str, unsupported: Sequence[Source]) -> str:
+    def mark(match: re.Match[str]) -> str:
+        if _citation(match) in unsupported:
+            return f"{match[0]} {UNSUPPORTED}"
+        return match[0]
+
+    return CITATION.sub(mark, answer)
