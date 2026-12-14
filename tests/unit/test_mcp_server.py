@@ -43,10 +43,10 @@ def world(monkeypatch, settings):
 
 
 def search_docs(query, **arguments):
-    content, _ = asyncio.run(
+    result = asyncio.run(
         mcp_server.mcp.call_tool("search_docs", {"query": query, **arguments})
     )
-    [block] = content
+    [block] = result.content
     return block.text
 
 
@@ -92,6 +92,22 @@ def test_document_limits_the_search_and_blank_means_all(world, document, source)
     search_docs("ползун", document=document)
     [(_, kwargs)] = world.searches
     assert kwargs["source"] == source
+
+
+def test_sources_of_every_found_chunk_are_returned_as_structured_content(world):
+    world.chunks = [make_chunk("первый", 40, 42), make_chunk("второй", 5, 5)]
+    result = asyncio.run(mcp_server.mcp.call_tool("search_docs", {"query": "колесо"}))
+    assert result.structuredContent == {
+        "sources": [
+            {"document": "ПР НК В.1", "page": 40, "page_end": 42},
+            {"document": "ПР НК В.1", "page": 5, "page_end": 5},
+        ]
+    }
+
+
+def test_nothing_found_gives_no_sources(world):
+    result = asyncio.run(mcp_server.mcp.call_tool("search_docs", {"query": "погода"}))
+    assert result.structuredContent == {"sources": []}
 
 
 def test_nothing_found_is_reported(world):

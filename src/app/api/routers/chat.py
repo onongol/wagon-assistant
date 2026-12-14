@@ -15,6 +15,7 @@ from app.monitoring.db.save import save_answer
 from app.monitoring.judge import Evaluation
 from app.monitoring.judge_answer import judge_answer
 from app.monitoring.to_answer import to_answer
+from app.search.sources import Source, check_citations, mark_unsupported
 
 router = APIRouter()
 
@@ -31,6 +32,8 @@ class ChatAnswer(BaseModel):
     thread_id: str
     question: str
     answer: str
+    sources: list[Source]
+    unsupported_citations: list[Source]
 
 
 @router.post("/chat")
@@ -49,12 +52,10 @@ async def chat(
     )
     seconds = time.perf_counter() - started
 
+    turn = current_turn(result["messages"])
+    citations = check_citations(result["messages"], turn[-1].text)
     answer = to_answer(
-        body.thread_id,
-        body.question,
-        current_turn(result["messages"]),
-        model_name,
-        seconds,
+        body.thread_id, body.question, turn, model_name, seconds, citations
     )
     await asyncio.to_thread(save_answer, db_settings, answer)
     background_tasks.add_task(judge_answer, judge, db_settings, answer)
@@ -63,5 +64,7 @@ async def chat(
         answer_id=answer.id,
         thread_id=body.thread_id,
         question=body.question,
-        answer=answer.answer,
+        answer=mark_unsupported(answer.answer, citations.unsupported),
+        sources=citations.sources,
+        unsupported_citations=citations.unsupported,
     )
