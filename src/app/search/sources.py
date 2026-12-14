@@ -32,7 +32,7 @@ def source_of(chunk: Document) -> Source:
     return Source(document=meta["source"], page=meta["page"], page_end=meta["page_end"])
 
 
-def _found_sources(messages: Sequence[BaseMessage]) -> list[Source]:
+def found_sources(messages: Sequence[BaseMessage]) -> list[Source]:
     return [
         Source.model_validate(source)
         for message in messages
@@ -59,7 +59,7 @@ def _same_document(first: str, second: str) -> bool:
     return " ".join(first.split()).casefold() == " ".join(second.split()).casefold()
 
 
-def _supports(source: Source, citation: Source) -> bool:
+def supports(source: Source, citation: Source) -> bool:
     return (
         _same_document(source.document, citation.document)
         and source.page <= citation.page_end
@@ -76,13 +76,13 @@ class CitationCheck(BaseModel):
 
 
 def check_citations(messages: Sequence[BaseMessage], answer: str) -> CitationCheck:
-    found = list(dict.fromkeys(_found_sources(messages)))
+    found = list(dict.fromkeys(found_sources(messages)))
     citations = list(dict.fromkeys(_citations(answer)))
     sources = []
     unsupported = []
 
     for citation in citations:
-        backing = [source for source in found if _supports(source, citation)]
+        backing = [source for source in found if supports(source, citation)]
         if not backing:
             unsupported.append(citation)
         sources.extend(source for source in backing if source not in sources)
