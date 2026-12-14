@@ -9,12 +9,13 @@ from app.config import get_settings
 from app.db.config import get_database_settings
 from app.llm import get_embeddings
 from app.search.hybrid import hybrid_search
-from app.search.sources import source_of
+from app.search.sources import FoundSource, found_source_of
 
 SEARCH_DOCS = (
     "Ищет фрагменты в нормативной документации по осмотру и ремонту вагонов. "
-    "Перед каждым фрагментом указана ссылка [документ, стр. N] или "
-    "[документ, стр. N–M]: приводи её в ответе без изменений. "
+    "Перед каждым фрагментом указаны его номер в квадратных скобках, "
+    "документ и страницы. В ответе ссылайся на фрагмент только этим номером "
+    "в квадратных скобках, без названия документа и страниц. "
     "Если подходящих фрагментов нет, сообщает об этом."
 )
 SEARCH_DOCS_QUERY = (
@@ -23,7 +24,7 @@ SEARCH_DOCS_QUERY = (
     "со словом «пункт»: «пункт 6.6.5»."
 )
 SEARCH_DOCS_DOCUMENT = (
-    "Необязательно. Название документа, как в ссылке [документ, стр. N], "
+    "Необязательно. Название документа, как в выводе поиска, "
     "или его часть: «ПР НК В.1». Тогда поиск идёт только в этом документе. "
     "Указывай, если пользователь назвал документ или он ясен из разговора."
 )
@@ -47,13 +48,18 @@ DocumentName = Annotated[
 ]
 
 
-def format_chunk(chunk: Document) -> str:
-    return f"{source_of(chunk).label}\n{chunk.page_content}"
+def format_chunk(chunk: Document, source: FoundSource) -> str:
+    return f"{source.heading}\n{chunk.page_content}"
 
 
-def render_docs_result(chunks: list[Document], document: str | None) -> str:
+def render_docs_result(
+    chunks: list[Document], found: list[FoundSource], document: str | None
+) -> str:
     if chunks:
-        return "\n\n".join(format_chunk(chunk) for chunk in chunks)
+        return "\n\n".join(
+            format_chunk(chunk, source)
+            for chunk, source in zip(chunks, found, strict=True)
+        )
     if document:
         return NOTHING_FOUND_IN_DOCUMENT.format(document=document)
     return NOTHING_FOUND
@@ -75,12 +81,12 @@ def search_docs(
         source=document,
     )
 
-    text = render_docs_result(chunks, document)
-    sources = [source_of(chunk).model_dump() for chunk in chunks]
+    found = [found_source_of(chunk) for chunk in chunks]
+    text = render_docs_result(chunks, found, document)
 
     return CallToolResult(
         content=[TextContent(type="text", text=text)],
-        structuredContent={"sources": sources},
+        structuredContent={"sources": [source.model_dump() for source in found]},
     )
 
 
