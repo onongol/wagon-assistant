@@ -31,7 +31,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[State]:
                 "judge": get_judge(model),
                 "db_settings": db_settings,
                 "model_name": f"{settings.llm_provider}:{settings.llm_model}",
-                "langfuse_public_key": langfuse and tracing.public_key,
+                "langfuse_public_key": (
+                    tracing.public_key if langfuse is not None else None
+                ),
             }
     finally:
         if langfuse is not None:
