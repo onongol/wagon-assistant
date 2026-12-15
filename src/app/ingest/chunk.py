@@ -1,5 +1,3 @@
-import hashlib
-import json
 from collections import Counter
 from functools import cache
 
@@ -13,6 +11,7 @@ from docling_core.transforms.serializer.markdown import MarkdownTableSerializer
 from docling_core.types.doc import DoclingDocument
 from langchain_core.documents import Document
 
+from app.indexing.chunk_ids import chunk_key
 from app.ingest.clauses import chunk_clauses
 from app.ingest.tables import table_captions, with_caption
 
@@ -20,7 +19,6 @@ TOKENIZER = "Qwen/Qwen3-Embedding-4B"
 TOKENIZER_REVISION = "5cf2132abc99cad020ac570b19d031efec650f2b"
 MAX_TOKENS = 384
 SKIPPED_SECTIONS = {"содержание"}
-ID_LENGTH = 32
 
 
 class _MarkdownTables(ChunkingSerializerProvider):
@@ -36,11 +34,6 @@ def _chunker() -> HybridChunker:
         TOKENIZER, max_tokens=MAX_TOKENS, revision=TOKENIZER_REVISION
     )
     return HybridChunker(tokenizer=tokenizer, serializer_provider=_MarkdownTables())
-
-
-def chunk_key(source: str, content: str, repeat: int = 0) -> str:
-    key = json.dumps([source, content, repeat], ensure_ascii=False)
-    return hashlib.sha256(key.encode()).hexdigest()[:ID_LENGTH]
 
 
 def _skipped(pages: list[int], headings: list[str]) -> bool:

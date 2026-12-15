@@ -1,7 +1,8 @@
 from langchain_core.messages import AIMessage, ToolMessage
 
 from app.monitoring.to_answer import to_answer
-from app.search.sources import CitedAnswer, Source
+from app.search.citations import CitedAnswer
+from app.search.sources import Source
 
 CV = Source(document="ЦВ-944", page=5, page_end=5)
 NO_CITATIONS = CitedAnswer(

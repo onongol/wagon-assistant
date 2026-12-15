@@ -6,8 +6,7 @@ from langchain_core.documents import Document
 from mcp.server.fastmcp.exceptions import ToolError
 
 from app import mcp_server
-from app.ingest.chunk import chunk_key
-from app.search.sources import chunk_id
+from app.indexing.chunk_ids import chunk_id, chunk_key
 
 VECTOR = [1.0, 2.0]
 

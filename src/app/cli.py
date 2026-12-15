@@ -6,7 +6,7 @@ from langgraph.graph.state import CompiledStateGraph
 from app.agent import open_agent
 from app.config import get_settings
 from app.llm import get_chat_model
-from app.search.sources import cite
+from app.search.citations import cite
 
 THREAD = {"configurable": {"thread_id": "terminal"}}
 
