@@ -1,7 +1,7 @@
 import asyncio
 import logging
 
-from langchain_core.runnables import Runnable
+from langchain_core.runnables import Runnable, RunnableConfig
 
 from app.db.config import DatabaseSettings
 from app.monitoring.db.save import Answer, save_relevance
@@ -11,10 +11,15 @@ logger = logging.getLogger(__name__)
 
 
 async def judge_answer(
-    judge: Runnable[str, Evaluation], db_settings: DatabaseSettings, answer: Answer
+    judge: Runnable[str, Evaluation],
+    db_settings: DatabaseSettings,
+    answer: Answer,
+    config: RunnableConfig | None = None,
 ) -> None:
     try:
-        evaluation = await evaluate_answer(judge, answer.question, answer.answer)
+        evaluation = await evaluate_answer(
+            judge, answer.question, answer.answer, config
+        )
         await asyncio.to_thread(
             save_relevance,
             db_settings,

@@ -4,11 +4,18 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends
-from langchain_core.runnables import Runnable
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
 
-from app.api.dependencies import get_agent, get_db_settings, get_judge, get_model_name
+from app.api.dependencies import (
+    get_agent,
+    get_callbacks,
+    get_db_settings,
+    get_judge,
+    get_model_name,
+)
 from app.db.config import DatabaseSettings
 from app.monitoring.current_turn import current_turn
 from app.monitoring.db.save import save_answer
@@ -45,19 +52,22 @@ async def chat(
     judge: Annotated[Runnable[str, Evaluation], Depends(get_judge)],
     db_settings: Annotated[DatabaseSettings, Depends(get_db_settings)],
     model_name: Annotated[str, Depends(get_model_name)],
+    callbacks: Annotated[list[BaseCallbackHandler], Depends(get_callbacks)],
 ) -> ChatAnswer:
+    config: RunnableConfig = {
+        "configurable": {"thread_id": body.thread_id},
+        "callbacks": callbacks,
+        "metadata": {"langfuse_session_id": body.thread_id},
+    }
     started = time.perf_counter()
-    result = await agent.ainvoke(
-        {"messages": [("user", body.question)]},
-        {"configurable": {"thread_id": body.thread_id}},
-    )
+    result = await agent.ainvoke({"messages": [("user", body.question)]}, config)
     seconds = time.perf_counter() - started
 
     turn = current_turn(result["messages"])
     cited = cite(result["messages"], turn[-1].text)
     answer = to_answer(body.thread_id, body.question, turn, model_name, seconds, cited)
     await asyncio.to_thread(save_answer, db_settings, answer)
-    background_tasks.add_task(judge_answer, judge, db_settings, answer)
+    background_tasks.add_task(judge_answer, judge, db_settings, answer, config)
 
     return ChatAnswer(
         answer_id=answer.id,

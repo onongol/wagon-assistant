@@ -1,7 +1,7 @@
 from typing import Literal
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.runnables import Runnable
+from langchain_core.runnables import Runnable, RunnableConfig
 from pydantic import BaseModel, Field
 
 JUDGE_PROMPT = """\
@@ -32,6 +32,11 @@ def get_judge(model: BaseChatModel) -> Runnable[str, Evaluation]:
 
 
 async def evaluate_answer(
-    judge: Runnable[str, Evaluation], question: str, answer: str
+    judge: Runnable[str, Evaluation],
+    question: str,
+    answer: str,
+    config: RunnableConfig | None = None,
 ) -> Evaluation:
-    return await judge.ainvoke(JUDGE_PROMPT.format(question=question, answer=answer))
+    return await judge.ainvoke(
+        JUDGE_PROMPT.format(question=question, answer=answer), config
+    )

@@ -12,6 +12,8 @@ from app.db.config import get_database_settings
 from app.llm import get_chat_model
 from app.monitoring.db.create_table import create_table
 from app.monitoring.judge import get_judge
+from app.tracing.client import get_langfuse
+from app.tracing.config import get_langfuse_settings
 
 
 @asynccontextmanager
@@ -20,13 +22,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[State]:
     db_settings = get_database_settings()
     await asyncio.to_thread(create_table, db_settings)
     model = get_chat_model(settings)
-    async with open_agent(model) as agent:
-        yield {
-            "agent": agent,
-            "judge": get_judge(model),
-            "db_settings": db_settings,
-            "model_name": f"{settings.llm_provider}:{settings.llm_model}",
-        }
+    tracing = get_langfuse_settings()
+    langfuse = get_langfuse(tracing)
+    try:
+        async with open_agent(model) as agent:
+            yield {
+                "agent": agent,
+                "judge": get_judge(model),
+                "db_settings": db_settings,
+                "model_name": f"{settings.llm_provider}:{settings.llm_model}",
+                "langfuse_public_key": (
+                    tracing.public_key if langfuse is not None else None
+                ),
+            }
+    finally:
+        if langfuse is not None:
+            await asyncio.to_thread(langfuse.shutdown)
 
 
 app = FastAPI(title="Wagon assistant", lifespan=lifespan)
