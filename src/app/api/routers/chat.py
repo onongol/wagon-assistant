@@ -4,11 +4,18 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.runnables import Runnable
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
 
-from app.api.dependencies import get_agent, get_db_settings, get_judge, get_model_name
+from app.api.dependencies import (
+    get_agent,
+    get_callbacks,
+    get_db_settings,
+    get_judge,
+    get_model_name,
+)
 from app.db.config import DatabaseSettings
 from app.monitoring.current_turn import current_turn
 from app.monitoring.db.save import save_answer
@@ -45,11 +52,16 @@ async def chat(
     judge: Annotated[Runnable[str, Evaluation], Depends(get_judge)],
     db_settings: Annotated[DatabaseSettings, Depends(get_db_settings)],
     model_name: Annotated[str, Depends(get_model_name)],
+    callbacks: Annotated[list[BaseCallbackHandler], Depends(get_callbacks)],
 ) -> ChatAnswer:
     started = time.perf_counter()
     result = await agent.ainvoke(
         {"messages": [("user", body.question)]},
-        {"configurable": {"thread_id": body.thread_id}},
+        {
+            "configurable": {"thread_id": body.thread_id},
+            "callbacks": callbacks,
+            "metadata": {"langfuse_session_id": body.thread_id},
+        },
     )
     seconds = time.perf_counter() - started
 
