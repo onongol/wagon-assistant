@@ -15,7 +15,8 @@ from app.monitoring.db.save import save_answer
 from app.monitoring.judge import Evaluation
 from app.monitoring.judge_answer import judge_answer
 from app.monitoring.to_answer import to_answer
-from app.search.sources import Source, cite
+from app.search.citations import cite
+from app.search.sources import Source
 
 router = APIRouter()
 

@@ -3,8 +3,9 @@ from types import SimpleNamespace
 import pytest
 from docling_core.types.doc import DoclingDocument
 
+from app.indexing.chunk_ids import chunk_key
 from app.ingest import chunk as chunk_module
-from app.ingest.chunk import chunk_document, chunk_key
+from app.ingest.chunk import chunk_document
 
 
 def make_chunk(text, pages, headings=None):
@@ -92,8 +93,6 @@ def test_table_of_contents_is_skipped_and_positions_stay_sequential(split):
 def test_id_is_the_key_of_source_and_text_with_headings(split):
     [doc] = split(make_chunk("текст", [1], ["Осмотр"]))
     assert doc.id == chunk_key("ПР НК В.1", "Осмотр\nтекст")
-    assert len(doc.id) == 32
-    assert int(doc.id, 16) >= 0
 
 
 def test_id_does_not_depend_on_position(split):
@@ -101,10 +100,6 @@ def test_id_does_not_depend_on_position(split):
     _, moved = split(make_chunk("новый", [1]), make_chunk("текст", [2]))
     assert moved.metadata["position"] != alone.metadata["position"]
     assert moved.id == alone.id
-
-
-def test_same_text_in_other_document_gets_other_id():
-    assert chunk_key("ПР НК В.1", "текст") != chunk_key("ЦВ-944", "текст")
 
 
 def test_repeated_text_gets_its_repeat_number_and_first_keeps_plain_id(split):
@@ -121,7 +116,3 @@ def test_repeated_text_gets_its_repeat_number_and_first_keeps_plain_id(split):
         chunk_key("ПР НК В.1", "строка бланка", 2),
     ]
     assert len(set(doc.id for doc in docs)) == 4
-
-
-def test_key_is_unambiguous_between_text_and_repeat_number():
-    assert chunk_key("ПР НК В.1", "X\n1") != chunk_key("ПР НК В.1", "X", 1)

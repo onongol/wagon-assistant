@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 
 from app.monitoring.db.save import Answer
-from app.search.sources import CitedAnswer
+from app.search.citations import CitedAnswer
 
 
 def to_answer(
