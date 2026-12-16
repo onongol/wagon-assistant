@@ -1,4 +1,4 @@
-.PHONY: run chat db grafana up deploy down ingest
+.PHONY: run chat db grafana up deploy down ingest eval-search
 
 run:
 	uv run uvicorn app.api.main:app --reload --reload-dir src
@@ -23,3 +23,6 @@ down:
 
 ingest:
 	uv run python -m app.ingest.pipeline
+
+eval-search:
+	uv run python -m app.evaluation.search
