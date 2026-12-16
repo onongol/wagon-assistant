@@ -4,11 +4,22 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from langchain.agents import create_agent
+from langchain.agents.middleware import ToolCallLimitMiddleware
 from langchain_core.language_models import BaseChatModel
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_mcp_adapters.tools import load_mcp_tools
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph.state import CompiledStateGraph
+
+MAX_SEARCHES = 3
+RETRIES_AFTER_LIMIT = 4
+SEARCH_ROUND_STEPS = 3
+MODEL_ROUND_STEPS = 2
+MAX_STEPS = (
+    SEARCH_ROUND_STEPS * MAX_SEARCHES
+    + MODEL_ROUND_STEPS * (RETRIES_AFTER_LIMIT + 1)
+    + 1
+)
 
 SYSTEM_PROMPT = """\
 Ты — помощник осмотрщика грузовых вагонов. Отвечай на русском языке, кратко и по делу.
@@ -50,4 +61,7 @@ async def open_agent(model: BaseChatModel) -> AsyncIterator[CompiledStateGraph]:
             await load_mcp_tools(session),
             system_prompt=SYSTEM_PROMPT,
             checkpointer=InMemorySaver(),
-        )
+            middleware=[
+                ToolCallLimitMiddleware(tool_name="search_docs", run_limit=MAX_SEARCHES)
+            ],
+        ).with_config(recursion_limit=MAX_STEPS)
