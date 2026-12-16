@@ -1,4 +1,4 @@
-.PHONY: run chat db grafana up down ingest
+.PHONY: run chat db grafana up deploy down ingest
 
 run:
 	uv run uvicorn app.api.main:app --reload --reload-dir src
@@ -14,6 +14,9 @@ grafana:
 
 up:
 	docker compose up -d --build --wait
+
+deploy:
+	docker compose -f compose.yaml -f compose.production.yaml up -d --build --wait
 
 down:
 	docker compose down
