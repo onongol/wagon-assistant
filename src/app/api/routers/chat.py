@@ -82,7 +82,7 @@ async def chat(
         raise HTTPException(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=AGENT_TIMED_OUT
         ) from error
-    except (httpx.ConnectError, httpx.TimeoutException) as error:
+    except (ConnectionError, httpx.ConnectError, httpx.TimeoutException) as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=MODEL_UNAVAILABLE
         ) from error

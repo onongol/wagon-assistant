@@ -23,7 +23,7 @@ class HangingModel(LoopingModel):
 
 class UnreachableModel(LoopingModel):
     async def _agenerate(self, *args, **kwargs):
-        raise httpx.ConnectError("All connection attempts failed")
+        raise ConnectionError("Failed to connect to Ollama")
 
 
 def endless_searches():
