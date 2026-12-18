@@ -72,8 +72,8 @@ async def open_agent(model: BaseChatModel) -> AsyncIterator[CompiledStateGraph]:
 class AgentError(Exception):
     message = ""
 
-    def __init__(self) -> None:
-        super().__init__(self.message)
+    def __str__(self) -> str:
+        return self.message
 
 
 class AgentTimeout(AgentError):
