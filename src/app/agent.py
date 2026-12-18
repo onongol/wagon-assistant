@@ -88,6 +88,26 @@ class StepLimitExceeded(AgentError):
     message = "Не удалось найти ответ. Уточните вопрос."
 
 
+@asynccontextmanager
+async def agent_errors(time_limit: float) -> AsyncIterator[None]:
+    """Limit the body to `time_limit` seconds and raise `AgentError` subclasses.
+
+    Only our own limit becomes `AgentTimeout`; any other `TimeoutError` (socket,
+    MCP) means the model or a tool could not be reached.
+    """
+    try:
+        async with asyncio.timeout(time_limit) as limit:
+            yield
+    except TimeoutError as error:
+        if not limit.expired():
+            raise ModelUnavailable from error
+        raise AgentTimeout from error
+    except (ConnectionError, httpx.ConnectError, httpx.TimeoutException) as error:
+        raise ModelUnavailable from error
+    except GraphRecursionError as error:
+        raise StepLimitExceeded from error
+
+
 @dataclass(frozen=True)
 class AgentResult:
     messages: Sequence[BaseMessage]
@@ -115,15 +135,8 @@ async def ask(
     model cannot be reached and `StepLimitExceeded` on the step limit.
     """
     started = time.perf_counter()
-    try:
-        async with asyncio.timeout(time_limit):
-            result = await agent.ainvoke({"messages": [("user", question)]}, config)
-    except TimeoutError as error:
-        raise AgentTimeout from error
-    except (ConnectionError, httpx.ConnectError, httpx.TimeoutException) as error:
-        raise ModelUnavailable from error
-    except GraphRecursionError as error:
-        raise StepLimitExceeded from error
+    async with agent_errors(time_limit):
+        result = await agent.ainvoke({"messages": [("user", question)]}, config)
     seconds = time.perf_counter() - started
     thread = result["messages"]
     turn = current_turn(thread)
