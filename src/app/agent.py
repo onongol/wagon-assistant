@@ -20,6 +20,7 @@ MAX_STEPS = (
     + MODEL_ROUND_STEPS * (RETRIES_AFTER_LIMIT + 1)
     + 1
 )
+STEP_LIMIT_EXCEEDED = "Не удалось найти ответ. Уточните вопрос."
 
 SYSTEM_PROMPT = """\
 Ты — помощник осмотрщика грузовых вагонов. Отвечай на русском языке, кратко и по делу.

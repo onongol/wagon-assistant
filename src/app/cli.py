@@ -4,13 +4,12 @@ import signal
 from langgraph.errors import GraphRecursionError
 from langgraph.graph.state import CompiledStateGraph
 
-from app.agent import open_agent
+from app.agent import STEP_LIMIT_EXCEEDED, open_agent
 from app.config import get_settings
 from app.llm import get_chat_model
 from app.search.citations import cite
 
 THREAD = {"configurable": {"thread_id": "terminal"}}
-STEP_LIMIT_EXCEEDED = "агент превысил лимит шагов и не дал ответа."
 
 
 def read_question() -> str:

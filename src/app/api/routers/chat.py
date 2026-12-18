@@ -10,6 +10,7 @@ from langgraph.errors import GraphRecursionError
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
 
+from app.agent import STEP_LIMIT_EXCEEDED
 from app.api.dependencies import (
     Tracing,
     get_agent,
@@ -25,7 +26,6 @@ from app.search.citations import cite
 from app.search.sources import Source
 
 AGENT_TIMEOUT = 240
-STEP_LIMIT_EXCEEDED = "Не удалось найти ответ. Уточните вопрос."
 AGENT_TIMED_OUT = "Ответ занял слишком много времени. Попробуйте ещё раз."
 MODEL_UNAVAILABLE = "Модель сейчас недоступна. Попробуйте позже."
 
