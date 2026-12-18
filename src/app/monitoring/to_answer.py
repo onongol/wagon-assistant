@@ -14,6 +14,7 @@ def to_answer(
     model: str,
     seconds: float,
     cited: CitedAnswer,
+    trace_id: str | None,
 ) -> Answer:
     usage = [
         m.usage_metadata for m in turn if isinstance(m, AIMessage) and m.usage_metadata
@@ -32,4 +33,5 @@ def to_answer(
         ),
         citations=len(cited.citations),
         unsupported_citations=len(cited.unsupported),
+        trace_id=trace_id,
     )

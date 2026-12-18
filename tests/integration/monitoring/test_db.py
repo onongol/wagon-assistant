@@ -5,6 +5,7 @@ import pytest
 
 from app.db.connect import connect
 from app.monitoring.db.create_table import create_table
+from app.monitoring.db.load import StoredAnswer, load_answer, unjudged_answer_ids
 from app.monitoring.db.save import (
     Answer,
     AnswerNotFoundError,
@@ -24,7 +25,7 @@ def tables(settings):
         conn.execute("DROP TABLE IF EXISTS feedback, answers")
 
 
-def make_answer(question="Какая толщина гребня?"):
+def make_answer(question="Какая толщина гребня?", trace_id=None):
     return Answer(
         id=uuid.uuid4(),
         thread_id="thread-1",
@@ -37,6 +38,7 @@ def make_answer(question="Какая толщина гребня?"):
         search_calls=2,
         citations=1,
         unsupported_citations=0,
+        trace_id=trace_id,
     )
 
 
@@ -45,8 +47,8 @@ def read_answers(settings):
         return conn.execute(
             "SELECT id, thread_id, question, answer, model, response_time, "
             "input_tokens, output_tokens, search_calls, citations, "
-            "unsupported_citations, relevance, "
-            "relevance_explanation FROM answers ORDER BY created_at"
+            "unsupported_citations, relevance, relevance_explanation, "
+            "judge_model, trace_id FROM answers ORDER BY created_at"
         ).fetchall()
 
 
@@ -59,7 +61,7 @@ def read_feedback(settings):
 
 @pytest.mark.usefixtures("tables")
 def test_save_answer_stores_every_field_without_relevance(settings):
-    answer = make_answer()
+    answer = make_answer(trace_id="trace-1")
     save_answer(settings, answer)
     assert read_answers(settings) == [
         (
@@ -76,6 +78,8 @@ def test_save_answer_stores_every_field_without_relevance(settings):
             0,
             None,
             None,
+            None,
+            "trace-1",
         )
     ]
 
@@ -95,12 +99,53 @@ def test_save_relevance_updates_only_that_answer(settings):
     judged, other = make_answer("Первый"), make_answer("Второй")
     save_answer(settings, judged)
     save_answer(settings, other)
-    save_relevance(settings, judged.id, "RELEVANT", "Отвечает на вопрос.")
-    relevance = {row[0]: (row[11], row[12]) for row in read_answers(settings)}
+    save_relevance(
+        settings, judged.id, "RELEVANT", "Отвечает на вопрос.", "ollama:judge"
+    )
+    relevance = {row[0]: row[11:14] for row in read_answers(settings)}
     assert relevance == {
-        judged.id: ("RELEVANT", "Отвечает на вопрос."),
-        other.id: (None, None),
+        judged.id: ("RELEVANT", "Отвечает на вопрос.", "ollama:judge"),
+        other.id: (None, None, None),
     }
+
+
+@pytest.mark.usefixtures("tables")
+def test_create_table_adds_new_columns_to_old_table(settings):
+    with connect(settings) as conn:
+        conn.execute(
+            "ALTER TABLE answers DROP COLUMN judge_model, DROP COLUMN trace_id"
+        )
+    create_table(settings)
+    answer = make_answer(trace_id="trace-1")
+    save_answer(settings, answer)
+    save_relevance(settings, answer.id, "RELEVANT", "Отвечает.", "ollama:judge")
+    assert read_answers(settings)[0][11:] == (
+        "RELEVANT",
+        "Отвечает.",
+        "ollama:judge",
+        "trace-1",
+    )
+
+
+@pytest.mark.usefixtures("tables")
+def test_load_answer_returns_what_the_judge_needs(settings):
+    answer = make_answer(trace_id="trace-1")
+    save_answer(settings, answer)
+    assert load_answer(settings, answer.id) == StoredAnswer(
+        thread_id="thread-1",
+        question="Какая толщина гребня?",
+        answer="Не менее 24 мм [ПР НК В.1, стр. 3]",
+        trace_id="trace-1",
+        relevance=None,
+    )
+    save_relevance(settings, answer.id, "RELEVANT", "Отвечает.", "ollama:judge")
+    assert load_answer(settings, answer.id).relevance == "RELEVANT"
+
+
+@pytest.mark.usefixtures("tables")
+def test_load_unknown_answer_fails(settings):
+    with pytest.raises(AnswerNotFoundError):
+        load_answer(settings, uuid.uuid4())
 
 
 @pytest.mark.usefixtures("tables")
@@ -146,3 +191,12 @@ def test_feedback_other_than_plus_or_minus_one_fails(settings, value):
     with pytest.raises(psycopg.errors.CheckViolation):
         save_feedback(settings, answer.id, value)
     assert read_feedback(settings) == []
+
+
+@pytest.mark.usefixtures("tables")
+def test_unjudged_answer_ids_skips_judged_ones(settings):
+    first, judged, last = make_answer("Первый"), make_answer("Второй"), make_answer()
+    for answer in (first, judged, last):
+        save_answer(settings, answer)
+    save_relevance(settings, judged.id, "RELEVANT", "Отвечает.", "ollama:judge")
+    assert unjudged_answer_ids(settings) == [first.id, last.id]

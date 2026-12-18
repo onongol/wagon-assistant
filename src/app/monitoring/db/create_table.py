@@ -19,13 +19,17 @@ def create_table(settings: DatabaseSettings) -> None:
                 unsupported_citations integer NOT NULL DEFAULT 0,
                 relevance text,
                 relevance_explanation text,
+                judge_model text,
+                trace_id text,
                 created_at timestamptz NOT NULL DEFAULT now()
             )
         """)
         conn.execute("""
             ALTER TABLE answers
             ADD COLUMN IF NOT EXISTS citations integer NOT NULL DEFAULT 0,
-            ADD COLUMN IF NOT EXISTS unsupported_citations integer NOT NULL DEFAULT 0
+            ADD COLUMN IF NOT EXISTS unsupported_citations integer NOT NULL DEFAULT 0,
+            ADD COLUMN IF NOT EXISTS judge_model text,
+            ADD COLUMN IF NOT EXISTS trace_id text
         """)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS feedback (

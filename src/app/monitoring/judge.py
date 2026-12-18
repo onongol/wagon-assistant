@@ -28,15 +28,13 @@ class Evaluation(BaseModel):
 
 
 def get_judge(model: BaseChatModel) -> Runnable[str, Evaluation]:
-    return model.with_structured_output(Evaluation)
+    return model.with_structured_output(Evaluation).with_config(run_name="judge")
 
 
-async def evaluate_answer(
+def evaluate_answer(
     judge: Runnable[str, Evaluation],
     question: str,
     answer: str,
     config: RunnableConfig | None = None,
 ) -> Evaluation:
-    return await judge.ainvoke(
-        JUDGE_PROMPT.format(question=question, answer=answer), config
-    )
+    return judge.invoke(JUDGE_PROMPT.format(question=question, answer=answer), config)

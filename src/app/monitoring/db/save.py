@@ -24,6 +24,7 @@ class Answer:
     search_calls: int
     citations: int
     unsupported_citations: int
+    trace_id: str | None
 
 
 def save_answer(settings: DatabaseSettings, answer: Answer) -> None:
@@ -33,12 +34,13 @@ def save_answer(settings: DatabaseSettings, answer: Answer) -> None:
             INSERT INTO answers (
                 id, thread_id, question, answer, model, response_time,
                 input_tokens, output_tokens, search_calls, citations,
-                unsupported_citations
+                unsupported_citations, trace_id
             )
             VALUES (
                 %(id)s, %(thread_id)s, %(question)s, %(answer)s, %(model)s,
                 %(response_time)s, %(input_tokens)s, %(output_tokens)s,
-                %(search_calls)s, %(citations)s, %(unsupported_citations)s
+                %(search_calls)s, %(citations)s, %(unsupported_citations)s,
+                %(trace_id)s
             )
             """,
             asdict(answer),
@@ -46,16 +48,20 @@ def save_answer(settings: DatabaseSettings, answer: Answer) -> None:
 
 
 def save_relevance(
-    settings: DatabaseSettings, answer_id: UUID, relevance: str, explanation: str
+    settings: DatabaseSettings,
+    answer_id: UUID,
+    relevance: str,
+    explanation: str,
+    judge_model: str,
 ) -> None:
     with connect(settings) as conn:
         conn.execute(
             """
             UPDATE answers
-            SET relevance = %s, relevance_explanation = %s
+            SET relevance = %s, relevance_explanation = %s, judge_model = %s
             WHERE id = %s
             """,
-            (relevance, explanation, answer_id),
+            (relevance, explanation, judge_model, answer_id),
         )
 
 

@@ -3,6 +3,7 @@ from collections.abc import Callable
 import pytest
 
 from app.config import Settings
+from app.tracing import client
 
 
 @pytest.fixture(autouse=True)
@@ -18,3 +19,15 @@ def make_settings() -> Callable[..., Settings]:
         return Settings(_env_file=None, **(values | overrides))
 
     return make
+
+
+@pytest.fixture
+def handlers(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
+    calls = []
+
+    def fake_handler(**kwargs: object) -> str:
+        calls.append(kwargs)
+        return "handler"
+
+    monkeypatch.setattr(client, "CallbackHandler", fake_handler)
+    return calls

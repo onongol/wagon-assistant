@@ -37,7 +37,9 @@ async def print_answer(agent: CompiledStateGraph, question: str) -> None:
 
 
 async def run_chat() -> None:
-    async with open_agent(get_chat_model(get_settings())) as agent:
+    settings = get_settings()
+    model = get_chat_model(settings, settings.llm_provider, settings.llm_model)
+    async with open_agent(model) as agent:
         while (question := read_question()) not in ("", "exit"):
             await print_answer(agent, question)
 

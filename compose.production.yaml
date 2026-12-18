@@ -1,6 +1,9 @@
+x-image: &image
+  image: ${APP_IMAGE:?set APP_IMAGE in .env}:${APP_TAG:?set APP_TAG in .env}
+  build: !reset null
+  platform: linux/amd64
+  pull_policy: always
+
 services:
-  app:
-    image: ${APP_IMAGE:?set APP_IMAGE in .env}:${APP_TAG:?set APP_TAG in .env}
-    build: !reset null
-    platform: linux/amd64
-    pull_policy: always
+  app: *image
+  worker: *image
