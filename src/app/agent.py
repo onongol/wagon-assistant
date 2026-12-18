@@ -1,15 +1,22 @@
 import os
 import sys
-from collections.abc import AsyncIterator
+import time
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import ToolCallLimitMiddleware
 from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import BaseMessage, HumanMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_mcp_adapters.tools import load_mcp_tools
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.errors import GraphRecursionError
 from langgraph.graph.state import CompiledStateGraph
+
+from app.search.citations import CitedAnswer, cite
 
 MAX_SEARCHES = 3
 RETRIES_AFTER_LIMIT = 4
@@ -70,3 +77,38 @@ async def open_agent(model: BaseChatModel) -> AsyncIterator[CompiledStateGraph]:
                 ToolCallLimitMiddleware(tool_name="search_docs", run_limit=MAX_SEARCHES)
             ],
         ).with_config(recursion_limit=MAX_STEPS)
+
+
+@dataclass(frozen=True)
+class Turn:
+    messages: Sequence[BaseMessage]
+    turn: Sequence[BaseMessage]
+    cited: CitedAnswer
+    step_limit: bool
+    seconds: float
+
+
+def current_turn(messages: Sequence[BaseMessage]) -> Sequence[BaseMessage]:
+    start = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
+    return messages[start + 1 :]
+
+
+async def ask(agent: CompiledStateGraph, question: str, config: RunnableConfig) -> Turn:
+    """Ask the agent one question in the thread from `config`.
+
+    The answer is the last message of the turn, cited against the whole thread.
+    On the step limit the answer is `STEP_LIMIT_EXCEEDED` and the messages are
+    whatever the agent saved before it stopped.
+    """
+    started = time.perf_counter()
+    step_limit = False
+    try:
+        result = await agent.ainvoke({"messages": [("user", question)]}, config)
+        messages = result["messages"]
+    except GraphRecursionError:
+        messages = (await agent.aget_state(config)).values["messages"]
+        step_limit = True
+    seconds = time.perf_counter() - started
+    turn = current_turn(messages)
+    answer = STEP_LIMIT_EXCEEDED if step_limit else turn[-1].text
+    return Turn(messages, turn, cite(messages, answer), step_limit, seconds)

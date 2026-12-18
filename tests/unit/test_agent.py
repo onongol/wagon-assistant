@@ -1,10 +1,10 @@
 import asyncio
 
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import Field
 
-from app.agent import SYSTEM_PROMPT, open_agent
+from app.agent import SYSTEM_PROMPT, current_turn, open_agent
 
 
 class FakeModel(GenericFakeChatModel):
@@ -62,3 +62,26 @@ def test_history_is_kept_separately_for_each_thread():
     ask(model, ("1", "первый"), ("2", "чужой"), ("1", "второй"))
     assert texts(model.prompts[1][1:]) == ["чужой"]
     assert texts(model.prompts[2][1:]) == ["первый", "ответ 1", "второй"]
+
+
+def exchange(question, answer, call_id):
+    return [
+        HumanMessage(question),
+        AIMessage(
+            "",
+            tool_calls=[{"name": "search_docs", "args": {"query": "q"}, "id": call_id}],
+        ),
+        ToolMessage("текст", tool_call_id=call_id, name="search_docs"),
+        AIMessage(answer),
+    ]
+
+
+def test_first_turn_is_everything_after_question():
+    messages = exchange("Какая толщина гребня?", "Не менее 24 мм", "1")
+    assert current_turn(messages) == messages[1:]
+
+
+def test_earlier_turns_are_skipped():
+    first = exchange("Какая толщина гребня?", "Не менее 24 мм", "1")
+    second = exchange("А под погрузку?", "Не менее 25 мм", "2")
+    assert current_turn(first + second) == second[1:]

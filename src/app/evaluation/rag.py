@@ -12,12 +12,11 @@ from langchain_core.runnables import Runnable
 from langgraph.errors import GraphRecursionError
 from langgraph.graph.state import CompiledStateGraph
 
-from app.agent import STEP_LIMIT_EXCEEDED, open_agent
+from app.agent import STEP_LIMIT_EXCEEDED, current_turn, open_agent
 from app.config import Settings, get_settings
 from app.evaluation.questions import QUESTIONS, load_questions
 from app.llm import get_chat_model
 from app.monitoring.config import get_judge_settings
-from app.monitoring.current_turn import current_turn
 from app.monitoring.judge import Evaluation, evaluate_answer
 from app.monitoring.judge_model import build_judge
 from app.search.citations import UNSUPPORTED, CitedAnswer, cite

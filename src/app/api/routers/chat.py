@@ -1,16 +1,14 @@
 import asyncio
-import time
 import uuid
 from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from langchain_core.runnables import RunnableConfig
-from langgraph.errors import GraphRecursionError
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
 
-from app.agent import STEP_LIMIT_EXCEEDED
+from app.agent import STEP_LIMIT_EXCEEDED, ask
 from app.api.dependencies import (
     Tracing,
     get_agent,
@@ -19,10 +17,8 @@ from app.api.dependencies import (
     get_tracing,
 )
 from app.db.config import DatabaseSettings
-from app.monitoring.current_turn import current_turn
 from app.monitoring.record import record_answer
 from app.monitoring.to_answer import to_answer
-from app.search.citations import cite
 from app.search.sources import Source
 
 AGENT_TIMEOUT = 240
@@ -61,18 +57,9 @@ async def chat(
         "callbacks": tracing.callbacks,
         "metadata": {"langfuse_session_id": body.thread_id},
     }
-    started = time.perf_counter()
-
     try:
         async with asyncio.timeout(AGENT_TIMEOUT):
-            result = await agent.ainvoke(
-                {"messages": [("user", body.question)]}, config
-            )
-    except GraphRecursionError as error:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=STEP_LIMIT_EXCEEDED,
-        ) from error
+            turn = await ask(agent, body.question, config)
     except TimeoutError as error:
         raise HTTPException(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=AGENT_TIMED_OUT
@@ -82,17 +69,19 @@ async def chat(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=MODEL_UNAVAILABLE
         ) from error
 
-    seconds = time.perf_counter() - started
+    if turn.step_limit:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=STEP_LIMIT_EXCEEDED,
+        )
 
-    turn = current_turn(result["messages"])
-    cited = cite(result["messages"], turn[-1].text)
     answer = to_answer(
         body.thread_id,
         body.question,
-        turn,
+        turn.turn,
         model_name,
-        seconds,
-        cited,
+        turn.seconds,
+        turn.cited,
         tracing.trace_id,
     )
 
@@ -103,6 +92,6 @@ async def chat(
         thread_id=body.thread_id,
         question=body.question,
         answer=answer.answer,
-        sources=cited.sources,
-        unsupported_citations=cited.unsupported,
+        sources=turn.cited.sources,
+        unsupported_citations=turn.cited.unsupported,
     )
