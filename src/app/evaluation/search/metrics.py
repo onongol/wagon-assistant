@@ -2,7 +2,7 @@ from app.search.docs import DOCS_LIMIT
 
 HITS_AT = (DOCS_LIMIT, 20)
 LIMIT = max(HITS_AT)
-TOTAL = "всего"
+TOTAL = "total"
 
 
 def score(ranks: list[int | None]) -> dict[str, float]:
