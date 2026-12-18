@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.agent import AgentError, AgentTimeout, ModelUnavailable, StepLimitExceeded
-from app.api.main import AGENT_ERROR_STATUS, agent_error
+from app.api.errors import AGENT_ERROR_STATUS, agent_error
 
 
 @pytest.mark.parametrize(
