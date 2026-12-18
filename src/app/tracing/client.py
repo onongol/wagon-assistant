@@ -1,8 +1,16 @@
+from dataclasses import dataclass, field
+
 from langchain_core.callbacks import BaseCallbackHandler
 from langfuse import Langfuse
 from langfuse.langchain import CallbackHandler
 
 from app.tracing.config import LangfuseSettings
+
+
+@dataclass(frozen=True)
+class Tracing:
+    trace_id: str | None = None
+    callbacks: list[BaseCallbackHandler] = field(default_factory=list)
 
 
 def get_langfuse(settings: LangfuseSettings) -> Langfuse | None:
