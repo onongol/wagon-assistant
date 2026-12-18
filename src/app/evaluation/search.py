@@ -7,19 +7,10 @@ from app.db.config import get_database_settings
 from app.evaluation.questions import QUESTIONS, load_questions
 from app.llm import get_embeddings
 from app.search.hybrid import hybrid_search
-from app.search.sources import Source
+from app.search.sources import Source, source_of
 
 LIMIT = 20
 TOTAL = "всего"
-
-
-def overlaps(chunk: Document, target: Source) -> bool:
-    meta = chunk.metadata
-    return (
-        meta["source"] == target.document
-        and meta["page"] <= target.page_end
-        and meta["page_end"] >= target.page
-    )
 
 
 def first_hit(chunks: list[Document], target: Source) -> int | None:
@@ -28,7 +19,7 @@ def first_hit(chunks: list[Document], target: Source) -> int | None:
         (
             place
             for place, chunk in enumerate(chunks, start=1)
-            if overlaps(chunk, target)
+            if source_of(chunk).overlaps(target)
         ),
         None,
     )

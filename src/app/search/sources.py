@@ -25,6 +25,13 @@ class Source(BaseModel):
     def label(self) -> str:
         return f"[{self.place}]"
 
+    def overlaps(self, other: Source) -> bool:
+        return (
+            self.document == other.document
+            and self.page <= other.page_end
+            and other.page <= self.page_end
+        )
+
 
 class FoundSource(Source):
     id: str

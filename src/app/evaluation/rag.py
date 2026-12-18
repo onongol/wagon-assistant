@@ -22,7 +22,7 @@ from app.monitoring.config import get_judge_settings
 from app.monitoring.judge import Evaluation, evaluate_answer
 from app.monitoring.judge_model import build_judge
 from app.search.citations import UNSUPPORTED, CitedAnswer
-from app.search.sources import Source, found_sources
+from app.search.sources import found_sources
 
 REFUSAL = re.compile(
     r"не найден|не нашл|не знаю|нет (?:информации|данных|сведений)", re.IGNORECASE
@@ -48,14 +48,6 @@ def cyrillic_share(text: str) -> float:
 def count_sentences(text: str) -> int:
     parts = SENTENCE_BREAK.split(without_citations(text))
     return sum(any(ch.isalpha() for ch in part) for part in parts)
-
-
-def supports(source: Source, citation: Source) -> bool:
-    return (
-        source.document == citation.document
-        and source.page <= citation.page_end
-        and citation.page <= source.page_end
-    )
 
 
 @dataclass(frozen=True)
@@ -148,8 +140,8 @@ def check_answer(
         russian=cyrillic_share(cited.text) >= MIN_CYRILLIC,
         sentences=count_sentences(cited.text),
         citations=len(cited.citations),
-        hit=any(supports(target, s) for s in cited.sources),
-        retrieved_hit=any(supports(target, s) for s in found),
+        hit=any(target.overlaps(s) for s in cited.sources),
+        retrieved_hit=any(target.overlaps(s) for s in found),
     )
 
 
