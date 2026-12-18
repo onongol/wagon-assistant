@@ -41,14 +41,17 @@ def ranks_by_kind(
 
 
 def score(ranks: list[int | None]) -> dict[str, float]:
-    """Return hit@k for every k in `HITS_AT` and MRR; a miss counts as 0 in MRR."""
-    count = len(ranks)
+    """Return hit@k for every k in `HITS_AT` and MRR; a miss counts as 0 in MRR.
+
+    Without questions every metric is 0.
+    """
+    count = len(ranks) or 1
     hits = {
         f"hit@{k}": sum(r is not None and r <= k for r in ranks) / count
         for k in HITS_AT
     }
     return {
-        "questions": count,
+        "questions": len(ranks),
         **hits,
         "MRR": sum(1 / r for r in ranks if r is not None) / count,
     }
