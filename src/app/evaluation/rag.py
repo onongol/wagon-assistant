@@ -3,18 +3,19 @@ import asyncio
 import csv
 import random
 import re
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, fields, is_dataclass
 from pathlib import Path
 from typing import Any, get_args, get_type_hints
 
+from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, ToolMessage
 from langchain_core.runnables import Runnable
 from langgraph.graph.state import CompiledStateGraph
 
 from app.agent import AgentResult, ask, open_agent
-from app.config import Settings, get_settings
+from app.config import get_settings
 from app.evaluation.questions import QUESTIONS, Question, load_questions
 from app.llm import get_chat_model
 from app.monitoring.config import get_judge_settings
@@ -191,29 +192,35 @@ async def evaluate_one(
     return row
 
 
+async def answer_questions(
+    agent: CompiledStateGraph,
+    judge: Runnable[str, Evaluation],
+    questions: Sequence[Question],
+    time_limit: float,
+) -> AsyncIterator[dict[str, Any]]:
+    """Ask and judge each question in its own thread; yield the rows one by one."""
+    for i, question in enumerate(questions):
+        row = await evaluate_one(agent, judge, question, f"eval-{i}", time_limit)
+        yield flat(row)
+
+
 async def evaluate(
-    settings: Settings,
-    model_name: str,
+    model: BaseChatModel,
     judge: Runnable[str, Evaluation],
     questions: Sequence[Question],
     path: Path,
-) -> list[dict]:
-    """Ask the agent every question, each in its own thread, and judge the answers.
+    time_limit: float,
+) -> list[dict[str, Any]]:
+    """Ask the agent on `model` every question and judge the answers.
 
     Returns one row per question: the answer with citations, the judge's class
     and explanation, the code checks, the violations they show and the error,
     if any. Each row is written to the CSV at `path` as soon as it is ready.
     """
-    model = get_chat_model(settings, settings.llm_provider, model_name)
     rows = []
     with csv_writer(path) as write:
         async with open_agent(model) as agent:
-            for i, question in enumerate(questions):
-                row = flat(
-                    await evaluate_one(
-                        agent, judge, question, f"eval-{i}", settings.agent_timeout
-                    )
-                )
+            async for row in answer_questions(agent, judge, questions, time_limit):
                 write(row)
                 rows.append(row)
     return rows
@@ -260,8 +267,11 @@ def main() -> None:
     questions = pick(load_questions(QUESTIONS), args.limit)
 
     model_name = settings.llm_model
+    model = get_chat_model(settings, settings.llm_provider, model_name)
     path = csv_path(model_name)
-    rows = asyncio.run(evaluate(settings, model_name, judge.runnable, questions, path))
+    rows = asyncio.run(
+        evaluate(model, judge.runnable, questions, path, settings.agent_timeout)
+    )
     failed = [row["id"] for row in rows if row["error"]]
     if failed:
         print(f"Ошибки в {len(failed)} из {len(rows)} вопросов: {', '.join(failed)}")
