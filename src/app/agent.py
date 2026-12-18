@@ -101,9 +101,8 @@ class StepLimitExceeded(AgentError):
 
 
 @dataclass(frozen=True)
-class Turn:
+class AgentResult:
     messages: Sequence[BaseMessage]
-    turn: Sequence[BaseMessage]
     cited: CitedAnswer
     seconds: float
 
@@ -113,10 +112,13 @@ def current_turn(messages: Sequence[BaseMessage]) -> Sequence[BaseMessage]:
     return messages[start + 1 :]
 
 
-async def ask(agent: CompiledStateGraph, question: str, config: RunnableConfig) -> Turn:
+async def ask(
+    agent: CompiledStateGraph, question: str, config: RunnableConfig
+) -> AgentResult:
     """Ask the agent one question in the thread from `config`.
 
-    The answer is the last message of the turn, cited against the whole thread.
+    `messages` are the messages of this turn, after the question. The answer is
+    the last of them, cited against the whole thread.
     Raises `AgentTimeout` after `AGENT_TIMEOUT` seconds, `ModelUnavailable` when the
     model cannot be reached and `StepLimitExceeded` on the step limit.
     """
@@ -131,6 +133,6 @@ async def ask(agent: CompiledStateGraph, question: str, config: RunnableConfig) 
     except GraphRecursionError as error:
         raise StepLimitExceeded from error
     seconds = time.perf_counter() - started
-    messages = result["messages"]
-    turn = current_turn(messages)
-    return Turn(messages, turn, cite(messages, turn[-1].text), seconds)
+    thread = result["messages"]
+    turn = current_turn(thread)
+    return AgentResult(turn, cite(thread, turn[-1].text), seconds)

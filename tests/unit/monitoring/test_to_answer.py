@@ -1,6 +1,6 @@
 from langchain_core.messages import AIMessage, ToolMessage
 
-from app.agent import Turn
+from app.agent import AgentResult
 from app.monitoring.to_answer import to_answer
 from app.search.citations import CitedAnswer
 from app.search.sources import Source
@@ -42,7 +42,7 @@ def two_searches():
 
 def make_answer(messages, cited=NO_CITATIONS):
     return to_answer(
-        Turn(messages=messages, turn=messages, cited=cited, seconds=2.5),
+        AgentResult(messages=messages, cited=cited, seconds=2.5),
         thread_id="thread-1",
         question="А под погрузку?",
         model="ollama:test",

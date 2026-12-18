@@ -11,7 +11,7 @@ from langchain_core.messages import BaseMessage, ToolMessage
 from langchain_core.runnables import Runnable
 from langgraph.graph.state import CompiledStateGraph
 
-from app.agent import Turn, ask, open_agent
+from app.agent import AgentResult, ask, open_agent
 from app.config import Settings, get_settings
 from app.evaluation.questions import QUESTIONS, load_questions
 from app.llm import get_chat_model
@@ -107,9 +107,11 @@ def violations(checks: dict) -> dict[str, bool]:
     }
 
 
-def search_results(turn: Turn) -> list[ToolMessage]:
+def search_results(result: AgentResult) -> list[ToolMessage]:
     return [
-        m for m in turn.turn if isinstance(m, ToolMessage) and m.name == "search_docs"
+        m
+        for m in result.messages
+        if isinstance(m, ToolMessage) and m.name == "search_docs"
     ]
 
 
@@ -126,10 +128,10 @@ async def evaluate_one(
     """
     row = {"id": record["id"], "question": record["question"], "kind": record["kind"]}
     try:
-        turn = await ask(
+        result = await ask(
             agent, record["question"], {"configurable": {"thread_id": thread_id}}
         )
-        cited, searches = turn.cited, search_results(turn)
+        cited, searches = result.cited, search_results(result)
         row |= {"answer": cited.text, "sources": [s.label for s in cited.sources]}
         checks = check_answer(record, cited, searches)
         row |= checks | violations(checks)

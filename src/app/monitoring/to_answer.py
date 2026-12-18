@@ -2,14 +2,19 @@ import uuid
 
 from langchain_core.messages import AIMessage, ToolMessage
 
-from app.agent import Turn
+from app.agent import AgentResult
 from app.monitoring.db.save import Answer
 
 
 def to_answer(
-    turn: Turn, *, thread_id: str, question: str, model: str, trace_id: str | None
+    result: AgentResult,
+    *,
+    thread_id: str,
+    question: str,
+    model: str,
+    trace_id: str | None,
 ) -> Answer:
-    messages, cited = turn.turn, turn.cited
+    messages, cited = result.messages, result.cited
     usage = [
         m.usage_metadata
         for m in messages
@@ -21,7 +26,7 @@ def to_answer(
         question=question,
         answer=cited.text,
         model=model,
-        response_time=turn.seconds,
+        response_time=result.seconds,
         input_tokens=sum(u["input_tokens"] for u in usage),
         output_tokens=sum(u["output_tokens"] for u in usage),
         search_calls=sum(

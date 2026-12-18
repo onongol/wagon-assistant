@@ -37,14 +37,14 @@ class ChatService:
             "metadata": {"langfuse_session_id": thread_id},
         }
 
-        turn = await ask(self.agent, question, config)
+        result = await ask(self.agent, question, config)
 
         answer = to_answer(
-            turn,
+            result,
             thread_id=thread_id,
             question=question,
             model=self.model_name,
             trace_id=self.tracing.trace_id,
         )
         await asyncio.to_thread(record_answer, self.db_settings, answer)
-        return Reply(answer.id, turn.cited)
+        return Reply(answer.id, result.cited)

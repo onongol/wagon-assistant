@@ -26,11 +26,11 @@ def read_question() -> str:
 async def print_answer(agent: CompiledStateGraph, question: str) -> None:
     print("Модель: ", end="", flush=True)
     try:
-        turn = await ask(agent, question, THREAD)
+        result = await ask(agent, question, THREAD)
     except AgentError as error:
         print(error.message)
         return
-    print(turn.cited.text)
+    print(result.cited.text)
 
 
 async def run_chat() -> None:
