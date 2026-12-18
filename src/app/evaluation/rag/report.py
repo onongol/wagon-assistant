@@ -5,9 +5,8 @@ from dataclasses import dataclass, field, fields, is_dataclass
 from pathlib import Path
 from typing import Any, get_args, get_type_hints
 
+from app.evaluation.output import output_path
 from app.evaluation.rag.checks import Checks, Violations
-
-OUTPUT_DIR = Path("data/eval")
 
 
 @dataclass
@@ -56,7 +55,7 @@ def flat(row: Row) -> dict[str, Any]:
 
 
 def csv_path(model_name: str) -> Path:
-    return OUTPUT_DIR / f"rag-eval-{model_name.replace(':', '-').replace('/', '-')}.csv"
+    return output_path("rag-eval", model_name)
 
 
 @contextmanager

@@ -1,9 +1,12 @@
+import csv
 from collections import defaultdict
+from pathlib import Path
 
 from langchain_core.documents import Document
 
 from app.config import get_settings
 from app.db.config import get_database_settings
+from app.evaluation.output import output_path
 from app.evaluation.questions import QUESTIONS, load_questions
 from app.search.docs import DOCS_LIMIT, search_documentation
 from app.search.sources import Source, source_of
@@ -47,26 +50,18 @@ def score_groups(groups: dict[str, list[int | None]]) -> dict[str, dict[str, flo
     return rows
 
 
-def cell(column: str, value: float, width: int) -> str:
-    if column == "questions":
-        return f"{value:>{width}}"
-    if column == "MRR":
-        return f"{value:>{width}.3f}"
-    return f"{value:>{width}.2f}"
-
-
-def print_table(title: str, rows: dict[str, dict[str, float]]) -> None:
-    columns = list(next(iter(rows.values())))
-    widths = {column: max(len(column), 5) for column in columns}
-    width = max(len(title), *(len(name) for name in rows))
-    print(f"{title:<{width}}" + "".join(f"  {c:>{widths[c]}}" for c in columns))
-    for name, row in rows.items():
-        values = "".join(f"  {cell(c, row[c], widths[c])}" for c in columns)
-        print(f"{name:<{width}}{values}")
+def write_table(path: Path, title: str, rows: dict[str, dict[str, float]]) -> None:
+    """Write one row per group; the columns are the keys `score` returns."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    columns = [title, *next(iter(rows.values()))]
+    with path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows({title: name, **row} for name, row in rows.items())
 
 
 def main() -> None:
-    """Run every question through hybrid search and print hit@k and MRR.
+    """Run every question through hybrid search and write hit@k and MRR to a CSV.
 
     Only search is measured, through the same `search_documentation` as `search_docs`.
     A chunk counts as found if its pages overlap the reference pages.
@@ -79,7 +74,9 @@ def main() -> None:
         chunks = search_documentation(settings, db_settings, q.question, limit=LIMIT)
         by_kind[q.kind].append(first_hit(chunks, q.target))
 
-    print_table("kind", score_groups(by_kind))
+    path = output_path("search-eval", settings.embedding_model)
+    write_table(path, "kind", score_groups(by_kind))
+    print(f"Метрики поиска записаны в {path}")
 
 
 if __name__ == "__main__":
