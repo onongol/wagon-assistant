@@ -4,7 +4,7 @@ import signal
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 
-from app.agent import ask, open_agent
+from app.agent import AgentError, ask, open_agent
 from app.config import get_settings
 from app.llm import get_chat_model
 
@@ -25,7 +25,11 @@ def read_question() -> str:
 
 async def print_answer(agent: CompiledStateGraph, question: str) -> None:
     print("Модель: ", end="", flush=True)
-    turn = await ask(agent, question, THREAD)
+    try:
+        turn = await ask(agent, question, THREAD)
+    except AgentError as error:
+        print(error.message)
+        return
     print(turn.cited.text)
 
 

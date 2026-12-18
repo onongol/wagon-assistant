@@ -1,3 +1,4 @@
+import asyncio
 import os
 import sys
 import time
@@ -5,6 +6,7 @@ from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
+import httpx
 from langchain.agents import create_agent
 from langchain.agents.middleware import ToolCallLimitMiddleware
 from langchain_core.language_models import BaseChatModel
@@ -27,7 +29,7 @@ MAX_STEPS = (
     + MODEL_ROUND_STEPS * (RETRIES_AFTER_LIMIT + 1)
     + 1
 )
-STEP_LIMIT_EXCEEDED = "Не удалось найти ответ. Уточните вопрос."
+AGENT_TIMEOUT = 240
 
 SYSTEM_PROMPT = """\
 Ты — помощник осмотрщика грузовых вагонов. Отвечай на русском языке, кратко и по делу.
@@ -79,12 +81,30 @@ async def open_agent(model: BaseChatModel) -> AsyncIterator[CompiledStateGraph]:
         ).with_config(recursion_limit=MAX_STEPS)
 
 
+class AgentError(Exception):
+    message = ""
+
+    def __init__(self) -> None:
+        super().__init__(self.message)
+
+
+class AgentTimeout(AgentError):
+    message = "Ответ занял слишком много времени. Попробуйте ещё раз."
+
+
+class ModelUnavailable(AgentError):
+    message = "Модель сейчас недоступна. Попробуйте позже."
+
+
+class StepLimitExceeded(AgentError):
+    message = "Не удалось найти ответ. Уточните вопрос."
+
+
 @dataclass(frozen=True)
 class Turn:
     messages: Sequence[BaseMessage]
     turn: Sequence[BaseMessage]
     cited: CitedAnswer
-    step_limit: bool
     seconds: float
 
 
@@ -97,18 +117,20 @@ async def ask(agent: CompiledStateGraph, question: str, config: RunnableConfig) 
     """Ask the agent one question in the thread from `config`.
 
     The answer is the last message of the turn, cited against the whole thread.
-    On the step limit the answer is `STEP_LIMIT_EXCEEDED` and the messages are
-    whatever the agent saved before it stopped.
+    Raises `AgentTimeout` after `AGENT_TIMEOUT` seconds, `ModelUnavailable` when the
+    model cannot be reached and `StepLimitExceeded` on the step limit.
     """
     started = time.perf_counter()
-    step_limit = False
     try:
-        result = await agent.ainvoke({"messages": [("user", question)]}, config)
-        messages = result["messages"]
-    except GraphRecursionError:
-        messages = (await agent.aget_state(config)).values["messages"]
-        step_limit = True
+        async with asyncio.timeout(AGENT_TIMEOUT):
+            result = await agent.ainvoke({"messages": [("user", question)]}, config)
+    except TimeoutError as error:
+        raise AgentTimeout from error
+    except (ConnectionError, httpx.ConnectError, httpx.TimeoutException) as error:
+        raise ModelUnavailable from error
+    except GraphRecursionError as error:
+        raise StepLimitExceeded from error
     seconds = time.perf_counter() - started
+    messages = result["messages"]
     turn = current_turn(messages)
-    answer = STEP_LIMIT_EXCEEDED if step_limit else turn[-1].text
-    return Turn(messages, turn, cite(messages, answer), step_limit, seconds)
+    return Turn(messages, turn, cite(messages, turn[-1].text), seconds)
