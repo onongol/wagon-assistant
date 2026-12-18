@@ -20,7 +20,8 @@ def test_gemini_accepts_key(make_settings):
 
 @pytest.mark.parametrize("value", [0, -1])
 @pytest.mark.parametrize(
-    "field", ["llm_timeout", "ollama_num_ctx", "gemini_embedding_dimensions"]
+    "field",
+    ["llm_timeout", "agent_timeout", "ollama_num_ctx", "gemini_embedding_dimensions"],
 )
 def test_numbers_must_be_positive(make_settings, field, value):
     with pytest.raises(ValidationError, match=field):

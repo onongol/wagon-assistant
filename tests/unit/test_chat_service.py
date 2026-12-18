@@ -42,6 +42,16 @@ class FakeAgent:
         }
 
 
+def make_service(agent, tracing):
+    return ChatService(
+        agent=agent,
+        db_settings=DB_SETTINGS,
+        model_name="fake",
+        agent_timeout=60,
+        tracing=tracing,
+    )
+
+
 @pytest.fixture
 def recorded(monkeypatch):
     calls = []
@@ -54,7 +64,7 @@ def recorded(monkeypatch):
 
 
 def test_answer_is_cited_and_recorded(recorded):
-    service = ChatService(FakeAgent(), DB_SETTINGS, "fake", Tracing(trace_id="trace-1"))
+    service = make_service(FakeAgent(), Tracing(trace_id="trace-1"))
 
     reply = asyncio.run(service.answer(QUESTION, "t-1"))
 
@@ -78,7 +88,7 @@ class FailingAgent:
 
 
 def test_nothing_is_recorded_when_the_agent_fails(recorded):
-    service = ChatService(FailingAgent(), DB_SETTINGS, "fake", Tracing())
+    service = make_service(FailingAgent(), Tracing())
 
     with pytest.raises(StepLimitExceeded):
         asyncio.run(service.answer(QUESTION, "t-1"))

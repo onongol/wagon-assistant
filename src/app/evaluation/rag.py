@@ -120,6 +120,7 @@ async def evaluate_one(
     judge: Runnable[str, Evaluation],
     record: dict,
     thread_id: str,
+    time_limit: float,
 ) -> dict:
     """Ask and judge one question; an error goes to the `error` column.
 
@@ -129,7 +130,10 @@ async def evaluate_one(
     row = {"id": record["id"], "question": record["question"], "kind": record["kind"]}
     try:
         result = await ask(
-            agent, record["question"], {"configurable": {"thread_id": thread_id}}
+            agent,
+            record["question"],
+            {"configurable": {"thread_id": thread_id}},
+            time_limit=time_limit,
         )
         cited, searches = result.cited, search_results(result)
         row |= {"answer": cited.text, "sources": [s.label for s in cited.sources]}
@@ -164,7 +168,9 @@ async def evaluate(
     with csv_writer(path) as write:
         async with open_agent(model) as agent:
             for i, record in enumerate(questions):
-                row = await evaluate_one(agent, judge, record, f"eval-{i}")
+                row = await evaluate_one(
+                    agent, judge, record, f"eval-{i}", settings.agent_timeout
+                )
                 write(row)
                 rows.append(row)
     return rows

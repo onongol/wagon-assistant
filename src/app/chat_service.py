@@ -24,6 +24,7 @@ class ChatService:
     agent: CompiledStateGraph
     db_settings: DatabaseSettings
     model_name: str
+    agent_timeout: float
     tracing: Tracing
 
     async def answer(self, question: str, thread_id: str) -> Reply:
@@ -37,7 +38,7 @@ class ChatService:
             "metadata": {"langfuse_session_id": thread_id},
         }
 
-        result = await ask(self.agent, question, config)
+        result = await ask(self.agent, question, config, time_limit=self.agent_timeout)
 
         answer = to_answer(
             result,

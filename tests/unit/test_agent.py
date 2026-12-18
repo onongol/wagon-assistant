@@ -6,7 +6,6 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import Field
 
-from app import agent as agent_module
 from app.agent import (
     SYSTEM_PROMPT,
     AgentTimeout,
@@ -123,11 +122,16 @@ def endless_searches():
         )
 
 
-def assert_ask_raises(model, error):
+def assert_ask_raises(model, error, time_limit=60):
     async def run():
         async with open_agent(model) as agent:
             with pytest.raises(error):
-                await ask(agent, "тест", {"configurable": {"thread_id": "1"}})
+                await ask(
+                    agent,
+                    "тест",
+                    {"configurable": {"thread_id": "1"}},
+                    time_limit=time_limit,
+                )
 
     asyncio.run(run())
 
@@ -136,10 +140,8 @@ def test_endless_tool_calls_stop_at_step_limit():
     assert_ask_raises(LoopingModel(messages=endless_searches()), StepLimitExceeded)
 
 
-def test_hanging_model_is_cut_off_by_timeout(monkeypatch):
-    monkeypatch.setattr(agent_module, "AGENT_TIMEOUT", 0.1)
-
-    assert_ask_raises(HangingModel(messages=iter([])), AgentTimeout)
+def test_hanging_model_is_cut_off_by_timeout():
+    assert_ask_raises(HangingModel(messages=iter([])), AgentTimeout, time_limit=0.1)
 
 
 def test_unreachable_model_is_unavailable():

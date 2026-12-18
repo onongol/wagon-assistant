@@ -31,6 +31,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[State]:
                 "agent": agent,
                 "db_settings": db_settings,
                 "model_name": model_name(settings.llm_provider, settings.llm_model),
+                "agent_timeout": settings.agent_timeout,
                 "langfuse_public_key": (
                     tracing.public_key if langfuse is not None else None
                 ),

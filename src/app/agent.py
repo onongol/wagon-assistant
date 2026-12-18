@@ -29,7 +29,6 @@ MAX_STEPS = (
     + MODEL_ROUND_STEPS * (RETRIES_AFTER_LIMIT + 1)
     + 1
 )
-AGENT_TIMEOUT = 240
 
 SYSTEM_PROMPT = """\
 Ты — помощник осмотрщика грузовых вагонов. Отвечай на русском языке, кратко и по делу.
@@ -113,18 +112,22 @@ def current_turn(messages: Sequence[BaseMessage]) -> Sequence[BaseMessage]:
 
 
 async def ask(
-    agent: CompiledStateGraph, question: str, config: RunnableConfig
+    agent: CompiledStateGraph,
+    question: str,
+    config: RunnableConfig,
+    *,
+    time_limit: float,
 ) -> AgentResult:
     """Ask the agent one question in the thread from `config`.
 
     `messages` are the messages of this turn, after the question. The answer is
     the last of them, cited against the whole thread.
-    Raises `AgentTimeout` after `AGENT_TIMEOUT` seconds, `ModelUnavailable` when the
+    Raises `AgentTimeout` after `time_limit` seconds, `ModelUnavailable` when the
     model cannot be reached and `StepLimitExceeded` on the step limit.
     """
     started = time.perf_counter()
     try:
-        async with asyncio.timeout(AGENT_TIMEOUT):
+        async with asyncio.timeout(time_limit):
             result = await agent.ainvoke({"messages": [("user", question)]}, config)
     except TimeoutError as error:
         raise AgentTimeout from error

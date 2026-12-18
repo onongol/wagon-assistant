@@ -13,6 +13,7 @@ class State(TypedDict):
     agent: CompiledStateGraph
     db_settings: DatabaseSettings
     model_name: str
+    agent_timeout: float
     langfuse_public_key: str | None
 
 
@@ -34,5 +35,9 @@ def get_chat_service(
     tracing: Annotated[Tracing, Depends(get_tracing)],
 ) -> ChatService:
     return ChatService(
-        request.state.agent, db_settings, request.state.model_name, tracing
+        request.state.agent,
+        db_settings,
+        request.state.model_name,
+        request.state.agent_timeout,
+        tracing,
     )

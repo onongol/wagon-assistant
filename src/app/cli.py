@@ -23,10 +23,12 @@ def read_question() -> str:
         signal.signal(signal.SIGINT, previous)
 
 
-async def print_answer(agent: CompiledStateGraph, question: str) -> None:
+async def print_answer(
+    agent: CompiledStateGraph, question: str, time_limit: float
+) -> None:
     print("Модель: ", end="", flush=True)
     try:
-        result = await ask(agent, question, THREAD)
+        result = await ask(agent, question, THREAD, time_limit=time_limit)
     except AgentError as error:
         print(error.message)
         return
@@ -38,7 +40,7 @@ async def run_chat() -> None:
     model = get_chat_model(settings, settings.llm_provider, settings.llm_model)
     async with open_agent(model) as agent:
         while (question := read_question()) not in ("", "exit"):
-            await print_answer(agent, question)
+            await print_answer(agent, question, settings.agent_timeout)
 
 
 def main() -> None:
