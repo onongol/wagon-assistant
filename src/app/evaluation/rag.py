@@ -9,17 +9,16 @@ from pathlib import Path
 
 from langchain_core.messages import BaseMessage, ToolMessage
 from langchain_core.runnables import Runnable
-from langgraph.errors import GraphRecursionError
 from langgraph.graph.state import CompiledStateGraph
 
-from app.agent import STEP_LIMIT_EXCEEDED, current_turn, open_agent
+from app.agent import Turn, ask, open_agent
 from app.config import Settings, get_settings
 from app.evaluation.questions import QUESTIONS, load_questions
 from app.llm import get_chat_model
 from app.monitoring.config import get_judge_settings
 from app.monitoring.judge import Evaluation, evaluate_answer
 from app.monitoring.judge_model import build_judge
-from app.search.citations import UNSUPPORTED, CitedAnswer, cite
+from app.search.citations import UNSUPPORTED, CitedAnswer
 from app.search.sources import Source, found_sources
 
 REFUSAL = re.compile(
@@ -108,27 +107,10 @@ def violations(checks: dict) -> dict[str, bool]:
     }
 
 
-async def ask(
-    agent: CompiledStateGraph, question: str, thread_id: str
-) -> tuple[CitedAnswer, list[ToolMessage]]:
-    """Answer as `/chat` does: the last message of the turn, cited against the thread.
-
-    On the step limit the answer is the text `/chat` shows the user.
-    """
-    config = {"configurable": {"thread_id": thread_id}}
-    try:
-        result = await agent.ainvoke({"messages": [("user", question)]}, config)
-        messages = result["messages"]
-        answer = current_turn(messages)[-1].text
-    except GraphRecursionError:
-        messages = (await agent.aget_state(config)).values["messages"]
-        answer = STEP_LIMIT_EXCEEDED
-    searches = [
-        m
-        for m in current_turn(messages)
-        if isinstance(m, ToolMessage) and m.name == "search_docs"
+def search_results(turn: Turn) -> list[ToolMessage]:
+    return [
+        m for m in turn.turn if isinstance(m, ToolMessage) and m.name == "search_docs"
     ]
-    return cite(messages, answer), searches
 
 
 async def evaluate_one(
@@ -144,7 +126,10 @@ async def evaluate_one(
     """
     row = {"id": record["id"], "question": record["question"], "kind": record["kind"]}
     try:
-        cited, searches = await ask(agent, record["question"], thread_id)
+        turn = await ask(
+            agent, record["question"], {"configurable": {"thread_id": thread_id}}
+        )
+        cited, searches = turn.cited, search_results(turn)
         row |= {"answer": cited.text, "sources": [s.label for s in cited.sources]}
         checks = check_answer(record, cited, searches)
         row |= checks | violations(checks)
