@@ -5,8 +5,7 @@ from langchain_core.documents import Document
 from app.config import get_settings
 from app.db.config import get_database_settings
 from app.evaluation.questions import QUESTIONS, load_questions
-from app.llm import get_embeddings
-from app.search.hybrid import hybrid_search
+from app.search.docs import search_documentation
 from app.search.sources import Source, source_of
 
 LIMIT = 20
@@ -57,23 +56,15 @@ def print_table(title: str, rows: dict[str, dict[str, float]]) -> None:
 def main() -> None:
     """Run every question through hybrid search and print hit@5, hit@20, MRR.
 
-    Only search is measured, with the same distance threshold `search_docs` uses.
+    Only search is measured, through the same `search_documentation` as `search_docs`.
     A chunk counts as found if its pages overlap the reference pages.
     """
     settings = get_settings()
     db_settings = get_database_settings()
-    embeddings = get_embeddings(settings)
 
     by_kind: dict[str, list[int | None]] = defaultdict(list)
     for q in load_questions(QUESTIONS):
-        chunks = hybrid_search(
-            db_settings,
-            settings.embedding_model,
-            q.question,
-            embeddings.embed_query(q.question),
-            limit=LIMIT,
-            max_distance=settings.search_max_distance_docs,
-        )
+        chunks = search_documentation(settings, db_settings, q.question, limit=LIMIT)
         by_kind[q.kind].append(first_hit(chunks, q.target))
 
     print_table("kind", score_groups(by_kind))
