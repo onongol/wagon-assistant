@@ -15,7 +15,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from app.agent import AgentResult, ask, open_agent
 from app.config import Settings, get_settings
-from app.evaluation.questions import QUESTIONS, load_questions
+from app.evaluation.questions import QUESTIONS, Question, load_questions
 from app.llm import get_chat_model
 from app.monitoring.config import get_judge_settings
 from app.monitoring.judge import Evaluation, evaluate_answer
@@ -135,11 +135,9 @@ def flat(row: Row) -> dict[str, Any]:
 
 
 def check_answer(
-    record: dict, cited: CitedAnswer, searches: Sequence[BaseMessage]
+    question: Question, cited: CitedAnswer, searches: Sequence[BaseMessage]
 ) -> Checks:
-    target = Source(
-        document=record["source"], page=record["page"], page_end=record["page_end"]
-    )
+    target = question.target
     found = found_sources(searches).values()
     return Checks(
         unsupported_citations=cited.unsupported,
@@ -165,7 +163,7 @@ def search_results(result: AgentResult) -> list[ToolMessage]:
 async def evaluate_one(
     agent: CompiledStateGraph,
     judge: Runnable[str, Evaluation],
-    record: dict,
+    question: Question,
     thread_id: str,
     time_limit: float,
 ) -> Row:
@@ -174,19 +172,19 @@ async def evaluate_one(
     The row keeps whatever finished before the error: the answer and checks
     survive a failed judge call.
     """
-    row = Row(id=record["id"], question=record["question"], kind=record["kind"])
+    row = Row(id=question.id, question=question.question, kind=question.kind)
     try:
         result = await ask(
             agent,
-            record["question"],
+            question.question,
             {"configurable": {"thread_id": thread_id}},
             time_limit=time_limit,
         )
         cited, searches = result.cited, search_results(result)
         row.answer, row.sources = cited.text, [s.label for s in cited.sources]
-        row.checks = check_answer(record, cited, searches)
+        row.checks = check_answer(question, cited, searches)
         row.violations = row.checks.violations()
-        evaluation = evaluate_answer(judge, record["question"], cited.text)
+        evaluation = evaluate_answer(judge, question.question, cited.text)
         row.relevance, row.explanation = evaluation.relevance, evaluation.explanation
     except Exception as error:
         row.error = f"{type(error).__name__}: {error}"
@@ -197,7 +195,7 @@ async def evaluate(
     settings: Settings,
     model_name: str,
     judge: Runnable[str, Evaluation],
-    questions: Sequence[dict],
+    questions: Sequence[Question],
     path: Path,
 ) -> list[dict]:
     """Ask the agent every question, each in its own thread, and judge the answers.
@@ -210,10 +208,10 @@ async def evaluate(
     rows = []
     with csv_writer(path) as write:
         async with open_agent(model) as agent:
-            for i, record in enumerate(questions):
+            for i, question in enumerate(questions):
                 row = flat(
                     await evaluate_one(
-                        agent, judge, record, f"eval-{i}", settings.agent_timeout
+                        agent, judge, question, f"eval-{i}", settings.agent_timeout
                     )
                 )
                 write(row)
@@ -221,7 +219,7 @@ async def evaluate(
     return rows
 
 
-def pick(questions: list[dict], limit: int | None) -> list[dict]:
+def pick(questions: list[Question], limit: int | None) -> list[Question]:
     """Return all questions, or a sample of `limit` that is the same on every run."""
     if limit is None or limit >= len(questions):
         return questions

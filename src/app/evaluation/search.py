@@ -7,27 +7,28 @@ from app.db.config import get_database_settings
 from app.evaluation.questions import QUESTIONS, load_questions
 from app.llm import get_embeddings
 from app.search.hybrid import hybrid_search
+from app.search.sources import Source
 
 LIMIT = 20
 TOTAL = "всего"
 
 
-def overlaps(chunk: Document, question: dict) -> bool:
+def overlaps(chunk: Document, target: Source) -> bool:
     meta = chunk.metadata
     return (
-        meta["source"] == question["source"]
-        and meta["page"] <= question["page_end"]
-        and meta["page_end"] >= question["page"]
+        meta["source"] == target.document
+        and meta["page"] <= target.page_end
+        and meta["page_end"] >= target.page
     )
 
 
-def first_hit(chunks: list[Document], question: dict) -> int | None:
+def first_hit(chunks: list[Document], target: Source) -> int | None:
     """Return the 1-based place of the first chunk on a reference page, if any."""
     return next(
         (
             place
             for place, chunk in enumerate(chunks, start=1)
-            if overlaps(chunk, question)
+            if overlaps(chunk, target)
         ),
         None,
     )
@@ -77,12 +78,12 @@ def main() -> None:
         chunks = hybrid_search(
             db_settings,
             settings.embedding_model,
-            q["question"],
-            embeddings.embed_query(q["question"]),
+            q.question,
+            embeddings.embed_query(q.question),
             limit=LIMIT,
             max_distance=settings.search_max_distance_docs,
         )
-        by_kind[q["kind"]].append(first_hit(chunks, q))
+        by_kind[q.kind].append(first_hit(chunks, q.target))
 
     print_table("kind", score_groups(by_kind))
 
