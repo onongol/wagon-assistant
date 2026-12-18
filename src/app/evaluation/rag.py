@@ -19,7 +19,7 @@ from app.config import get_settings
 from app.evaluation.questions import QUESTIONS, Question, load_questions
 from app.llm import get_chat_model
 from app.monitoring.config import get_judge_settings
-from app.monitoring.judge import Evaluation, evaluate_answer
+from app.monitoring.judge import Evaluation, aevaluate_answer
 from app.monitoring.judge_model import build_judge
 from app.search.citations import UNSUPPORTED, CitedAnswer
 from app.search.sources import SEARCH_TOOL, found_sources
@@ -177,7 +177,7 @@ async def evaluate_one(
         row.answer, row.sources = cited.text, [s.label for s in cited.sources]
         row.checks = check_answer(question, cited, searches)
         row.violations = row.checks.violations()
-        evaluation = evaluate_answer(judge, question.question, cited.text)
+        evaluation = await aevaluate_answer(judge, question.question, cited.text)
         row.relevance, row.explanation = evaluation.relevance, evaluation.explanation
     except Exception as error:
         row.error = f"{type(error).__name__}: {error}"
