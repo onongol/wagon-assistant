@@ -1,4 +1,4 @@
-.PHONY: run chat db grafana up deploy down ingest eval-search
+.PHONY: run chat db redis worker grafana up deploy down ingest eval-search judge-missing
 
 run:
 	uv run uvicorn app.api.main:app --reload --reload-dir src
@@ -8,6 +8,12 @@ chat:
 
 db:
 	docker compose up -d --build --wait db
+
+redis:
+	docker compose up -d --wait redis
+
+worker:
+	uv run celery -A app.worker.celery_app worker --loglevel=info --concurrency=$${WORKER_CONCURRENCY:-1}
 
 grafana:
 	docker compose up -d --build --wait grafana
@@ -26,3 +32,6 @@ ingest:
 
 eval-search:
 	uv run python -m app.evaluation.search
+
+judge-missing:
+	uv run python -m app.worker.judge_missing

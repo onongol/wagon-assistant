@@ -10,11 +10,11 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from app.agent import open_agent
 from app.api import dependencies
+from app.api.dependencies import Tracing
 from app.api.routers import chat
 
 QUESTION = "Какая толщина гребня допускается?"
 SOURCE = {"document": "ПР НК", "page": 12, "page_end": 12}
-JUDGE = object()
 DB_SETTINGS = object()
 
 
@@ -56,24 +56,13 @@ def agent():
 
 
 @pytest.fixture
-def saved(monkeypatch):
+def recorded(monkeypatch):
     calls = []
 
-    def fake_save(db_settings, answer):
+    def fake_record(db_settings, answer):
         calls.append((db_settings, answer))
 
-    monkeypatch.setattr(chat, "save_answer", fake_save)
-    return calls
-
-
-@pytest.fixture
-def judged(monkeypatch):
-    calls = []
-
-    def fake_judge(judge, db_settings, answer, config):
-        calls.append((judge, db_settings, answer))
-
-    monkeypatch.setattr(chat, "judge_answer", fake_judge)
+    monkeypatch.setattr(chat, "record_answer", fake_record)
     return calls
 
 
@@ -83,15 +72,14 @@ def client(agent):
     app.include_router(chat.router)
     app.dependency_overrides |= {
         dependencies.get_agent: lambda: agent,
-        dependencies.get_judge: lambda: JUDGE,
         dependencies.get_db_settings: lambda: DB_SETTINGS,
         dependencies.get_model_name: lambda: "fake",
-        dependencies.get_callbacks: lambda: [],
+        dependencies.get_tracing: lambda: Tracing(trace_id="trace-1"),
     }
     return TestClient(app)
 
 
-def test_answer_has_schema_and_cited_sources(client, saved, judged):
+def test_answer_has_schema_and_cited_sources(client, recorded):
     response = client.post("/chat", json={"question": QUESTION, "thread_id": "t-1"})
 
     assert response.status_code == 200
@@ -103,17 +91,17 @@ def test_answer_has_schema_and_cited_sources(client, saved, judged):
     assert body["sources"] == [SOURCE]
     assert body["unsupported_citations"] == []
 
-    [(db_settings, answer)] = saved
+    [(db_settings, answer)] = recorded
     assert db_settings is DB_SETTINGS
     assert body["answer_id"] == str(answer.id)
-    assert judged == [(JUDGE, DB_SETTINGS, answer)]
+    assert answer.trace_id == "trace-1"
 
 
-def test_empty_question_is_rejected(client, agent, saved, judged):
+def test_empty_question_is_rejected(client, agent, recorded):
     response = client.post("/chat", json={"question": ""})
 
     assert response.status_code == 422
-    assert (agent.calls, saved, judged) == ([], [], [])
+    assert (agent.calls, recorded) == ([], [])
 
 
 class LoopingModel(GenericFakeChatModel):
@@ -147,10 +135,9 @@ async def post_chat(model):
         app.include_router(chat.router)
         app.dependency_overrides |= {
             dependencies.get_agent: lambda: agent,
-            dependencies.get_judge: lambda: None,
             dependencies.get_db_settings: lambda: None,
             dependencies.get_model_name: lambda: "fake",
-            dependencies.get_callbacks: lambda: [],
+            dependencies.get_tracing: lambda: Tracing(),
         }
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(

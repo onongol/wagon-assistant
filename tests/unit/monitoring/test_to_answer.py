@@ -40,17 +40,20 @@ def two_searches():
 
 
 def make_answer(turn, cited=NO_CITATIONS):
-    return to_answer("thread-1", "А под погрузку?", turn, "ollama:test", 2.5, cited)
-
-
-def test_copies_thread_question_model_and_time():
-    answer = make_answer(two_searches())
-    assert (answer.thread_id, answer.question, answer.model, answer.response_time) == (
-        "thread-1",
-        "А под погрузку?",
-        "ollama:test",
-        2.5,
+    return to_answer(
+        "thread-1", "А под погрузку?", turn, "ollama:test", 2.5, cited, "trace-1"
     )
+
+
+def test_copies_thread_question_model_time_and_trace():
+    answer = make_answer(two_searches())
+    assert (
+        answer.thread_id,
+        answer.question,
+        answer.model,
+        answer.response_time,
+        answer.trace_id,
+    ) == ("thread-1", "А под погрузку?", "ollama:test", 2.5, "trace-1")
 
 
 def test_takes_text_with_citations_as_the_user_sees_it():

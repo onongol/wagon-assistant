@@ -11,7 +11,6 @@ from app.config import get_settings, model_name
 from app.db.config import get_database_settings
 from app.llm import get_chat_model
 from app.monitoring.db.create_table import create_table
-from app.monitoring.judge import get_judge
 from app.tracing.client import get_langfuse
 from app.tracing.config import get_langfuse_settings
 
@@ -28,7 +27,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[State]:
         async with open_agent(model) as agent:
             yield {
                 "agent": agent,
-                "judge": get_judge(model),
                 "db_settings": db_settings,
                 "model_name": model_name(settings.llm_provider, settings.llm_model),
                 "langfuse_public_key": (

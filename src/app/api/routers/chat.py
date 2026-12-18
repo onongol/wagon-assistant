@@ -4,25 +4,22 @@ import uuid
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
-from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.runnables import Runnable, RunnableConfig
+from fastapi import APIRouter, Depends, HTTPException, status
+from langchain_core.runnables import RunnableConfig
 from langgraph.errors import GraphRecursionError
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
 
 from app.api.dependencies import (
+    Tracing,
     get_agent,
-    get_callbacks,
     get_db_settings,
-    get_judge,
     get_model_name,
+    get_tracing,
 )
 from app.db.config import DatabaseSettings
 from app.monitoring.current_turn import current_turn
-from app.monitoring.db.save import save_answer
-from app.monitoring.judge import Evaluation
-from app.monitoring.judge_answer import judge_answer
+from app.monitoring.record import record_answer
 from app.monitoring.to_answer import to_answer
 from app.search.citations import cite
 from app.search.sources import Source
@@ -54,16 +51,14 @@ class ChatAnswer(BaseModel):
 @router.post("/chat")
 async def chat(
     body: ChatRequest,
-    background_tasks: BackgroundTasks,
     agent: Annotated[CompiledStateGraph, Depends(get_agent)],
-    judge: Annotated[Runnable[str, Evaluation], Depends(get_judge)],
     db_settings: Annotated[DatabaseSettings, Depends(get_db_settings)],
     model_name: Annotated[str, Depends(get_model_name)],
-    callbacks: Annotated[list[BaseCallbackHandler], Depends(get_callbacks)],
+    tracing: Annotated[Tracing, Depends(get_tracing)],
 ) -> ChatAnswer:
     config: RunnableConfig = {
         "configurable": {"thread_id": body.thread_id},
-        "callbacks": callbacks,
+        "callbacks": tracing.callbacks,
         "metadata": {"langfuse_session_id": body.thread_id},
     }
     started = time.perf_counter()
@@ -91,9 +86,17 @@ async def chat(
 
     turn = current_turn(result["messages"])
     cited = cite(result["messages"], turn[-1].text)
-    answer = to_answer(body.thread_id, body.question, turn, model_name, seconds, cited)
-    await asyncio.to_thread(save_answer, db_settings, answer)
-    background_tasks.add_task(judge_answer, judge, db_settings, answer, config)
+    answer = to_answer(
+        body.thread_id,
+        body.question,
+        turn,
+        model_name,
+        seconds,
+        cited,
+        tracing.trace_id,
+    )
+
+    await asyncio.to_thread(record_answer, db_settings, answer)
 
     return ChatAnswer(
         answer_id=answer.id,
