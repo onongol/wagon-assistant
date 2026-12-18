@@ -1,4 +1,4 @@
-.PHONY: run chat db redis worker grafana up deploy down ingest eval-search judge-missing
+.PHONY: run chat db redis worker grafana up deploy down ingest eval-search eval-rag judge-missing
 
 run:
 	uv run uvicorn app.api.main:app --reload --reload-dir src
@@ -32,6 +32,9 @@ ingest:
 
 eval-search:
 	uv run python -m app.evaluation.search
+
+eval-rag:
+	uv run python -m app.evaluation.rag $(if $(LIMIT),--limit $(LIMIT))
 
 judge-missing:
 	uv run python -m app.worker.judge_missing
