@@ -3,13 +3,19 @@ from typing import Literal
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+type Provider = Literal["ollama", "gemini"]
+
+
+def model_name(provider: Provider, model: str) -> str:
+    return f"{provider}:{model}"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )
 
-    llm_provider: Literal["ollama", "gemini"] = "ollama"
+    llm_provider: Provider = "ollama"
     llm_model: str
     embedding_model: str
 

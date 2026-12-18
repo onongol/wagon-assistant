@@ -15,7 +15,8 @@ def settings() -> Settings:
 
 
 def test_chat_answers(settings: Settings) -> None:
-    answer = get_chat_model(settings).invoke("Ответь одним словом: привет")
+    model = get_chat_model(settings, settings.llm_provider, settings.llm_model)
+    answer = model.invoke("Ответь одним словом: привет")
     assert answer.text.strip()
 
 
