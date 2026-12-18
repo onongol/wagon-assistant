@@ -1,23 +1,19 @@
 import uuid
-from collections.abc import Sequence
 
-from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.messages import AIMessage, ToolMessage
 
+from app.agent import Turn
 from app.monitoring.db.save import Answer
-from app.search.citations import CitedAnswer
 
 
 def to_answer(
-    thread_id: str,
-    question: str,
-    turn: Sequence[BaseMessage],
-    model: str,
-    seconds: float,
-    cited: CitedAnswer,
-    trace_id: str | None,
+    turn: Turn, *, thread_id: str, question: str, model: str, trace_id: str | None
 ) -> Answer:
+    messages, cited = turn.turn, turn.cited
     usage = [
-        m.usage_metadata for m in turn if isinstance(m, AIMessage) and m.usage_metadata
+        m.usage_metadata
+        for m in messages
+        if isinstance(m, AIMessage) and m.usage_metadata
     ]
     return Answer(
         id=uuid.uuid4(),
@@ -25,11 +21,11 @@ def to_answer(
         question=question,
         answer=cited.text,
         model=model,
-        response_time=seconds,
+        response_time=turn.seconds,
         input_tokens=sum(u["input_tokens"] for u in usage),
         output_tokens=sum(u["output_tokens"] for u in usage),
         search_calls=sum(
-            isinstance(m, ToolMessage) and m.name == "search_docs" for m in turn
+            isinstance(m, ToolMessage) and m.name == "search_docs" for m in messages
         ),
         citations=len(cited.citations),
         unsupported_citations=len(cited.unsupported),

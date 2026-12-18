@@ -33,6 +33,7 @@ async def chat(
     service: Annotated[ChatService, Depends(get_chat_service)],
 ) -> ChatAnswer:
     reply = await service.answer(body.question, body.thread_id)
+
     return ChatAnswer(
         answer_id=reply.answer_id,
         thread_id=body.thread_id,

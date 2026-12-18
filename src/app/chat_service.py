@@ -40,13 +40,11 @@ class ChatService:
         turn = await ask(self.agent, question, config)
 
         answer = to_answer(
-            thread_id,
-            question,
-            turn.turn,
-            self.model_name,
-            turn.seconds,
-            turn.cited,
-            self.tracing.trace_id,
+            turn,
+            thread_id=thread_id,
+            question=question,
+            model=self.model_name,
+            trace_id=self.tracing.trace_id,
         )
         await asyncio.to_thread(record_answer, self.db_settings, answer)
         return Reply(answer.id, turn.cited)
