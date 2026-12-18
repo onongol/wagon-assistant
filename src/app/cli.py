@@ -1,15 +1,14 @@
 import asyncio
 import signal
 
-from langgraph.errors import GraphRecursionError
+from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 
-from app.agent import STEP_LIMIT_EXCEEDED, open_agent
+from app.agent import ask, open_agent
 from app.config import get_settings
 from app.llm import get_chat_model
-from app.search.citations import cite
 
-THREAD = {"configurable": {"thread_id": "terminal"}}
+THREAD: RunnableConfig = {"configurable": {"thread_id": "terminal"}}
 
 
 def read_question() -> str:
@@ -26,13 +25,8 @@ def read_question() -> str:
 
 async def print_answer(agent: CompiledStateGraph, question: str) -> None:
     print("Модель: ", end="", flush=True)
-    try:
-        result = await agent.ainvoke({"messages": [("user", question)]}, THREAD)
-    except GraphRecursionError:
-        print(STEP_LIMIT_EXCEEDED)
-        return
-    messages = result["messages"]
-    print(cite(messages, messages[-1].text).text)
+    turn = await ask(agent, question, THREAD)
+    print(turn.cited.text)
 
 
 async def run_chat() -> None:
