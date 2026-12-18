@@ -22,7 +22,7 @@ from app.monitoring.config import get_judge_settings
 from app.monitoring.judge import Evaluation, evaluate_answer
 from app.monitoring.judge_model import build_judge
 from app.search.citations import UNSUPPORTED, CitedAnswer
-from app.search.sources import found_sources
+from app.search.sources import SEARCH_TOOL, found_sources
 
 REFUSAL = re.compile(
     r"не найден|не нашл|не знаю|нет (?:информации|данных|сведений)", re.IGNORECASE
@@ -149,7 +149,7 @@ def search_results(result: AgentResult) -> list[ToolMessage]:
     return [
         m
         for m in result.messages
-        if isinstance(m, ToolMessage) and m.name == "search_docs"
+        if isinstance(m, ToolMessage) and m.name == SEARCH_TOOL
     ]
 
 

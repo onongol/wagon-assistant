@@ -9,7 +9,7 @@ from app.config import get_settings
 from app.db.config import get_database_settings
 from app.llm import get_embeddings
 from app.search.hybrid import hybrid_search
-from app.search.sources import FoundSource, found_source_of
+from app.search.sources import SEARCH_TOOL, FoundSource, found_source_of
 
 SEARCH_DOCS = (
     "Ищет фрагменты в нормативной документации по осмотру и ремонту вагонов. "
@@ -65,7 +65,7 @@ def render_docs_result(
     return NOTHING_FOUND
 
 
-@mcp.tool(description=SEARCH_DOCS)
+@mcp.tool(name=SEARCH_TOOL, description=SEARCH_DOCS)
 def search_docs(
     query: Annotated[str, Field(description=SEARCH_DOCS_QUERY, min_length=1)],
     document: DocumentName = None,
