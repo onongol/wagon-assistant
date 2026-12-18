@@ -15,6 +15,9 @@ MAX_SEARCHES = 3
 RETRIES_AFTER_LIMIT = 4
 SEARCH_ROUND_STEPS = 3
 MODEL_ROUND_STEPS = 2
+# A search is model -> limit check -> tools; a search refused after the limit and
+# the final answer are model -> limit check. LangGraph counts one more step for
+# the input, so this lets through exactly the searches, the retries and the answer.
 MAX_STEPS = (
     SEARCH_ROUND_STEPS * MAX_SEARCHES
     + MODEL_ROUND_STEPS * (RETRIES_AFTER_LIMIT + 1)
