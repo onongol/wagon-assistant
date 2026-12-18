@@ -5,10 +5,11 @@ from langchain_core.documents import Document
 from app.config import get_settings
 from app.db.config import get_database_settings
 from app.evaluation.questions import QUESTIONS, load_questions
-from app.search.docs import search_documentation
+from app.search.docs import DOCS_LIMIT, search_documentation
 from app.search.sources import Source, source_of
 
-LIMIT = 20
+HITS_AT = (DOCS_LIMIT, 20)
+LIMIT = max(HITS_AT)
 TOTAL = "всего"
 
 
@@ -25,12 +26,15 @@ def first_hit(chunks: list[Document], target: Source) -> int | None:
 
 
 def score(ranks: list[int | None]) -> dict[str, float]:
-    """Return hit@5, hit@20 and MRR; a miss counts as 0 in MRR."""
+    """Return hit@k for every k in `HITS_AT` and MRR; a miss counts as 0 in MRR."""
     count = len(ranks)
+    hits = {
+        f"hit@{k}": sum(r is not None and r <= k for r in ranks) / count
+        for k in HITS_AT
+    }
     return {
         "questions": count,
-        "hit@5": sum(r is not None and r <= 5 for r in ranks) / count,
-        "hit@20": sum(r is not None for r in ranks) / count,
+        **hits,
         "MRR": sum(1 / r for r in ranks if r is not None) / count,
     }
 
@@ -43,18 +47,26 @@ def score_groups(groups: dict[str, list[int | None]]) -> dict[str, dict[str, flo
     return rows
 
 
+def cell(column: str, value: float, width: int) -> str:
+    if column == "questions":
+        return f"{value:>{width}}"
+    if column == "MRR":
+        return f"{value:>{width}.3f}"
+    return f"{value:>{width}.2f}"
+
+
 def print_table(title: str, rows: dict[str, dict[str, float]]) -> None:
+    columns = list(next(iter(rows.values())))
+    widths = {column: max(len(column), 5) for column in columns}
     width = max(len(title), *(len(name) for name in rows))
-    print(f"{title:<{width}}  questions  hit@5  hit@20    MRR")
+    print(f"{title:<{width}}" + "".join(f"  {c:>{widths[c]}}" for c in columns))
     for name, row in rows.items():
-        print(
-            f"{name:<{width}}  {row['questions']:>9}  {row['hit@5']:>5.2f}"
-            f"  {row['hit@20']:>6.2f}  {row['MRR']:>5.3f}"
-        )
+        values = "".join(f"  {cell(c, row[c], widths[c])}" for c in columns)
+        print(f"{name:<{width}}{values}")
 
 
 def main() -> None:
-    """Run every question through hybrid search and print hit@5, hit@20, MRR.
+    """Run every question through hybrid search and print hit@k and MRR.
 
     Only search is measured, through the same `search_documentation` as `search_docs`.
     A chunk counts as found if its pages overlap the reference pages.
