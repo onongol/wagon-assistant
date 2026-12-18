@@ -1,4 +1,5 @@
 import json
+import random
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -6,6 +7,7 @@ from app.search.sources import Source
 
 QUESTIONS = Path("eval/questions_docs.jsonl")
 NO_PAGES = ("no_answer", "off_topic")
+SEED = 42
 
 
 @dataclass(frozen=True)
@@ -36,3 +38,10 @@ def load_questions(path: Path) -> list[Question]:
         r.setdefault("kind", "human" if r["model"] == "human" else "easy")
 
     return [Question(**r) for r in records]
+
+
+def pick(questions: list[Question], limit: int | None) -> list[Question]:
+    """Return all questions, or a sample of `limit` that is the same on every run."""
+    if limit is None or limit >= len(questions):
+        return questions
+    return random.Random(SEED).sample(questions, limit)
