@@ -58,6 +58,15 @@ def supports(source: Source, citation: Source) -> bool:
 
 
 @dataclass(frozen=True)
+class Violations:
+    no_search: bool
+    not_russian: bool
+    no_chunks: bool
+    refused_found: bool
+    unsupported: bool
+
+
+@dataclass(frozen=True)
 class Checks:
     unsupported_citations: list[str]
     searches: int
@@ -69,14 +78,14 @@ class Checks:
     hit: bool
     retrieved_hit: bool
 
-
-@dataclass(frozen=True)
-class Violations:
-    no_search: bool
-    not_russian: bool
-    no_chunks: bool
-    refused_found: bool
-    unsupported: bool
+    def violations(self) -> Violations:
+        return Violations(
+            no_search=self.searches == 0,
+            not_russian=not self.russian,
+            no_chunks=not self.found and not self.refused,
+            refused_found=self.retrieved_hit and self.refused,
+            unsupported=bool(self.unsupported_citations),
+        )
 
 
 @dataclass
@@ -145,16 +154,6 @@ def check_answer(
     )
 
 
-def violations(checks: Checks) -> Violations:
-    return Violations(
-        no_search=checks.searches == 0,
-        not_russian=not checks.russian,
-        no_chunks=not checks.found and not checks.refused,
-        refused_found=checks.retrieved_hit and checks.refused,
-        unsupported=bool(checks.unsupported_citations),
-    )
-
-
 def search_results(result: AgentResult) -> list[ToolMessage]:
     return [
         m
@@ -186,7 +185,7 @@ async def evaluate_one(
         cited, searches = result.cited, search_results(result)
         row.answer, row.sources = cited.text, [s.label for s in cited.sources]
         row.checks = check_answer(record, cited, searches)
-        row.violations = violations(row.checks)
+        row.violations = row.checks.violations()
         evaluation = evaluate_answer(judge, record["question"], cited.text)
         row.relevance, row.explanation = evaluation.relevance, evaluation.explanation
     except Exception as error:
