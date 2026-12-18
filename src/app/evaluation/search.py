@@ -1,5 +1,7 @@
 import csv
 from collections import defaultdict
+from collections.abc import Callable, Iterable
+from functools import partial
 from pathlib import Path
 
 from langchain_core.documents import Document
@@ -7,7 +9,7 @@ from langchain_core.documents import Document
 from app.config import get_settings
 from app.db.config import get_database_settings
 from app.evaluation.output import output_path
-from app.evaluation.questions import QUESTIONS, load_questions
+from app.evaluation.questions import QUESTIONS, Question, load_questions
 from app.search.docs import DOCS_LIMIT, search_documentation
 from app.search.sources import Source, source_of
 
@@ -26,6 +28,16 @@ def first_hit(chunks: list[Document], target: Source) -> int | None:
         ),
         None,
     )
+
+
+def ranks_by_kind(
+    questions: Iterable[Question], search: Callable[[str], list[Document]]
+) -> dict[str, list[int | None]]:
+    """Search for every question and group the places of the first hit by kind."""
+    ranks: dict[str, list[int | None]] = defaultdict(list)
+    for q in questions:
+        ranks[q.kind].append(first_hit(search(q.question), q.target))
+    return ranks
 
 
 def score(ranks: list[int | None]) -> dict[str, float]:
@@ -67,15 +79,13 @@ def main() -> None:
     A chunk counts as found if its pages overlap the reference pages.
     """
     settings = get_settings()
-    db_settings = get_database_settings()
-
-    by_kind: dict[str, list[int | None]] = defaultdict(list)
-    for q in load_questions(QUESTIONS):
-        chunks = search_documentation(settings, db_settings, q.question, limit=LIMIT)
-        by_kind[q.kind].append(first_hit(chunks, q.target))
+    search = partial(
+        search_documentation, settings, get_database_settings(), limit=LIMIT
+    )
+    ranks = ranks_by_kind(load_questions(QUESTIONS), search)
 
     path = output_path("search-eval", settings.embedding_model)
-    write_table(path, "kind", score_groups(by_kind))
+    write_table(path, "kind", score_groups(ranks))
     print(f"Метрики поиска записаны в {path}")
 
 
