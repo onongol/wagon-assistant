@@ -5,22 +5,22 @@ import random
 import re
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass, field, fields, is_dataclass
 from pathlib import Path
+from typing import Any, get_args, get_type_hints
 
 from langchain_core.messages import BaseMessage, ToolMessage
 from langchain_core.runnables import Runnable
-from langgraph.errors import GraphRecursionError
 from langgraph.graph.state import CompiledStateGraph
 
-from app.agent import STEP_LIMIT_EXCEEDED, open_agent
+from app.agent import AgentResult, ask, open_agent
 from app.config import Settings, get_settings
 from app.evaluation.questions import QUESTIONS, load_questions
 from app.llm import get_chat_model
 from app.monitoring.config import get_judge_settings
-from app.monitoring.current_turn import current_turn
 from app.monitoring.judge import Evaluation, evaluate_answer
 from app.monitoring.judge_model import build_judge
-from app.search.citations import UNSUPPORTED, CitedAnswer, cite
+from app.search.citations import UNSUPPORTED, CitedAnswer
 from app.search.sources import Source, found_sources
 
 REFUSAL = re.compile(
@@ -31,28 +31,6 @@ BRACKETS = re.compile(r"\[[^\[\]]*\]")
 MIN_CYRILLIC = 0.5
 SEED = 42
 OUTPUT_DIR = Path("data/eval")
-VIOLATIONS = ("no_search", "not_russian", "no_chunks", "refused_found", "unsupported")
-LIST_COLUMNS = ("sources", "unsupported_citations")
-COLUMNS = (
-    "id",
-    "question",
-    "kind",
-    "answer",
-    "sources",
-    "unsupported_citations",
-    "searches",
-    "found",
-    "refused",
-    "russian",
-    "sentences",
-    "citations",
-    "hit",
-    "retrieved_hit",
-    *VIOLATIONS,
-    "relevance",
-    "explanation",
-    "error",
-)
 
 
 def without_citations(text: str) -> str:
@@ -79,57 +57,110 @@ def supports(source: Source, citation: Source) -> bool:
     )
 
 
+@dataclass(frozen=True)
+class Checks:
+    unsupported_citations: list[str]
+    searches: int
+    found: bool
+    refused: bool
+    russian: bool
+    sentences: int
+    citations: int
+    hit: bool
+    retrieved_hit: bool
+
+
+@dataclass(frozen=True)
+class Violations:
+    no_search: bool
+    not_russian: bool
+    no_chunks: bool
+    refused_found: bool
+    unsupported: bool
+
+
+@dataclass
+class Row:
+    id: str
+    question: str
+    kind: str
+    answer: str = ""
+    sources: list[str] = field(default_factory=list)
+    checks: Checks | None = None
+    violations: Violations | None = None
+    relevance: str = ""
+    explanation: str = ""
+    error: str = ""
+
+
+def _nested_fields(cls: type) -> dict[str, type]:
+    return {
+        name: part
+        for name, hint in get_type_hints(cls).items()
+        for part in get_args(hint)
+        if is_dataclass(part)
+    }
+
+
+NESTED = _nested_fields(Row)
+COLUMNS = tuple(
+    name
+    for f in fields(Row)
+    for name in (
+        [g.name for g in fields(NESTED[f.name])] if f.name in NESTED else [f.name]
+    )
+)
+VIOLATIONS = tuple(f.name for f in fields(Violations))
+
+
+def flat(row: Row) -> dict[str, Any]:
+    """Return the row as one level of columns; a missing check group is left out."""
+    columns: dict[str, Any] = {}
+    for f in fields(row):
+        value = getattr(row, f.name)
+        if f.name not in NESTED:
+            columns[f.name] = value
+        elif value is not None:
+            columns |= {g.name: getattr(value, g.name) for g in fields(value)}
+    return columns
+
+
 def check_answer(
     record: dict, cited: CitedAnswer, searches: Sequence[BaseMessage]
-) -> dict:
+) -> Checks:
     target = Source(
         document=record["source"], page=record["page"], page_end=record["page_end"]
     )
     found = found_sources(searches).values()
-    return {
-        "unsupported_citations": cited.unsupported,
-        "searches": len(searches),
-        "found": bool(found),
-        "refused": bool(REFUSAL.search(cited.text)),
-        "russian": cyrillic_share(cited.text) >= MIN_CYRILLIC,
-        "sentences": count_sentences(cited.text),
-        "citations": len(cited.citations),
-        "hit": any(supports(target, s) for s in cited.sources),
-        "retrieved_hit": any(supports(target, s) for s in found),
-    }
+    return Checks(
+        unsupported_citations=cited.unsupported,
+        searches=len(searches),
+        found=bool(found),
+        refused=bool(REFUSAL.search(cited.text)),
+        russian=cyrillic_share(cited.text) >= MIN_CYRILLIC,
+        sentences=count_sentences(cited.text),
+        citations=len(cited.citations),
+        hit=any(supports(target, s) for s in cited.sources),
+        retrieved_hit=any(supports(target, s) for s in found),
+    )
 
 
-def violations(checks: dict) -> dict[str, bool]:
-    return {
-        "no_search": checks["searches"] == 0,
-        "not_russian": not checks["russian"],
-        "no_chunks": not checks["found"] and not checks["refused"],
-        "refused_found": checks["retrieved_hit"] and checks["refused"],
-        "unsupported": bool(checks["unsupported_citations"]),
-    }
+def violations(checks: Checks) -> Violations:
+    return Violations(
+        no_search=checks.searches == 0,
+        not_russian=not checks.russian,
+        no_chunks=not checks.found and not checks.refused,
+        refused_found=checks.retrieved_hit and checks.refused,
+        unsupported=bool(checks.unsupported_citations),
+    )
 
 
-async def ask(
-    agent: CompiledStateGraph, question: str, thread_id: str
-) -> tuple[CitedAnswer, list[ToolMessage]]:
-    """Answer as `/chat` does: the last message of the turn, cited against the thread.
-
-    On the step limit the answer is the text `/chat` shows the user.
-    """
-    config = {"configurable": {"thread_id": thread_id}}
-    try:
-        result = await agent.ainvoke({"messages": [("user", question)]}, config)
-        messages = result["messages"]
-        answer = current_turn(messages)[-1].text
-    except GraphRecursionError:
-        messages = (await agent.aget_state(config)).values["messages"]
-        answer = STEP_LIMIT_EXCEEDED
-    searches = [
+def search_results(result: AgentResult) -> list[ToolMessage]:
+    return [
         m
-        for m in current_turn(messages)
+        for m in result.messages
         if isinstance(m, ToolMessage) and m.name == "search_docs"
     ]
-    return cite(messages, answer), searches
 
 
 async def evaluate_one(
@@ -137,26 +168,29 @@ async def evaluate_one(
     judge: Runnable[str, Evaluation],
     record: dict,
     thread_id: str,
-) -> dict:
+    time_limit: float,
+) -> Row:
     """Ask and judge one question; an error goes to the `error` column.
 
     The row keeps whatever finished before the error: the answer and checks
     survive a failed judge call.
     """
-    row = {"id": record["id"], "question": record["question"], "kind": record["kind"]}
+    row = Row(id=record["id"], question=record["question"], kind=record["kind"])
     try:
-        cited, searches = await ask(agent, record["question"], thread_id)
-        row |= {"answer": cited.text, "sources": [s.label for s in cited.sources]}
-        checks = check_answer(record, cited, searches)
-        row |= checks | violations(checks)
+        result = await ask(
+            agent,
+            record["question"],
+            {"configurable": {"thread_id": thread_id}},
+            time_limit=time_limit,
+        )
+        cited, searches = result.cited, search_results(result)
+        row.answer, row.sources = cited.text, [s.label for s in cited.sources]
+        row.checks = check_answer(record, cited, searches)
+        row.violations = violations(row.checks)
         evaluation = evaluate_answer(judge, record["question"], cited.text)
-        row |= {
-            "relevance": evaluation.relevance,
-            "explanation": evaluation.explanation,
-        }
-        row["error"] = ""
+        row.relevance, row.explanation = evaluation.relevance, evaluation.explanation
     except Exception as error:
-        row["error"] = f"{type(error).__name__}: {error}"
+        row.error = f"{type(error).__name__}: {error}"
     return row
 
 
@@ -178,7 +212,11 @@ async def evaluate(
     with csv_writer(path) as write:
         async with open_agent(model) as agent:
             for i, record in enumerate(questions):
-                row = await evaluate_one(agent, judge, record, f"eval-{i}")
+                row = flat(
+                    await evaluate_one(
+                        agent, judge, record, f"eval-{i}", settings.agent_timeout
+                    )
+                )
                 write(row)
                 rows.append(row)
     return rows
@@ -203,7 +241,7 @@ def csv_writer(path: Path) -> Iterator[Callable[[dict], None]]:
         writer.writeheader()
 
         def write(row: dict) -> None:
-            lists = {c: "; ".join(row[c]) for c in LIST_COLUMNS if c in row}
+            lists = {k: "; ".join(v) for k, v in row.items() if isinstance(v, list)}
             writer.writerow(row | lists)
             file.flush()
 

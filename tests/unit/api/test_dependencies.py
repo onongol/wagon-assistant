@@ -1,7 +1,8 @@
 import re
 from types import SimpleNamespace
 
-from app.api.dependencies import Tracing, get_tracing
+from app.api.dependencies import get_tracing
+from app.tracing.client import Tracing
 
 
 def make_request(public_key):

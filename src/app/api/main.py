@@ -4,8 +4,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.agent import open_agent
+from app.agent import AgentError, open_agent
 from app.api.dependencies import State
+from app.api.errors import agent_error
 from app.api.routers import chat, feedback, page
 from app.config import get_settings, model_name
 from app.db.config import get_database_settings
@@ -23,12 +24,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[State]:
     model = get_chat_model(settings, settings.llm_provider, settings.llm_model)
     tracing = get_langfuse_settings()
     langfuse = get_langfuse(tracing)
+
     try:
         async with open_agent(model) as agent:
             yield {
                 "agent": agent,
                 "db_settings": db_settings,
                 "model_name": model_name(settings.llm_provider, settings.llm_model),
+                "agent_timeout": settings.agent_timeout,
                 "langfuse_public_key": (
                     tracing.public_key if langfuse is not None else None
                 ),
@@ -38,7 +41,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[State]:
             await asyncio.to_thread(langfuse.shutdown)
 
 
-app = FastAPI(title="Wagon assistant", lifespan=lifespan)
+app = FastAPI(
+    title="Wagon assistant",
+    lifespan=lifespan,
+    exception_handlers={AgentError: agent_error},
+)
 app.include_router(chat.router)
 app.include_router(feedback.router)
 app.include_router(page.router)
