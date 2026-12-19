@@ -1,32 +1,44 @@
+import heapq
+from collections import defaultdict
+
 from langchain_core.documents import Document
 
 RRF_K = 60
+RRF_SCORE_KEY = "rrf"
+
+
+def rrf_scores(*rankings: list[Document], k: int = RRF_K) -> dict[str, float]:
+    """Sum of 1 / (k + place) per chunk id over all rankings."""
+    scores: dict[str, float] = defaultdict(float)
+    for ranking in rankings:
+        for place, chunk in enumerate(ranking, 1):
+            scores[chunk.id] += 1 / (k + place)
+    return scores
+
+
+def merge_by_id(*rankings: list[Document]) -> dict[str, Document]:
+    """One copy per chunk id, with metadata of every occurrence merged."""
+    merged: dict[str, Document] = {}
+    for ranking in rankings:
+        for chunk in ranking:
+            if chunk.id in merged:
+                merged[chunk.id].metadata.update(chunk.metadata)
+            else:
+                merged[chunk.id] = Document(
+                    id=chunk.id,
+                    page_content=chunk.page_content,
+                    metadata=dict(chunk.metadata),
+                )
+    return merged
 
 
 def rrf(*rankings: list[Document], limit: int) -> list[Document]:
-    """Merge rankings by Reciprocal Rank Fusion, best first.
+    """Merge rankings by Reciprocal Rank Fusion, best first."""
+    scores = rrf_scores(*rankings)
+    chunks = merge_by_id(*rankings)
+    best = heapq.nlargest(limit, scores, key=scores.__getitem__)
 
-    Each chunk scores the sum of 1 / (RRF_K + place) over the rankings it is
-    in; the score goes to `rrf` in the metadata. A chunk found in several
-    rankings keeps the metadata of all of them.
-    """
-    scores: dict[str, float] = {}
-    metadata: dict[str, dict] = {}
-    texts: dict[str, str] = {}
+    for chunk_id in best:
+        chunks[chunk_id].metadata[RRF_SCORE_KEY] = scores[chunk_id]
 
-    for ranking in rankings:
-        for place, chunk in enumerate(ranking, 1):
-            scores[chunk.id] = scores.get(chunk.id, 0.0) + 1 / (RRF_K + place)
-            metadata.setdefault(chunk.id, {}).update(chunk.metadata)
-            texts[chunk.id] = chunk.page_content
-
-    best = sorted(scores, key=scores.__getitem__, reverse=True)[:limit]
-
-    return [
-        Document(
-            id=chunk_id,
-            page_content=texts[chunk_id],
-            metadata={**metadata[chunk_id], "rrf": scores[chunk_id]},
-        )
-        for chunk_id in best
-    ]
+    return [chunks[chunk_id] for chunk_id in best]
