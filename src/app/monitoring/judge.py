@@ -38,3 +38,13 @@ def evaluate_answer(
     config: RunnableConfig | None = None,
 ) -> Evaluation:
     return judge.invoke(JUDGE_PROMPT.format(question=question, answer=answer), config)
+
+
+async def aevaluate_answer(
+    judge: Runnable[str, Evaluation],
+    question: str,
+    answer: str,
+    config: RunnableConfig | None = None,
+) -> Evaluation:
+    prompt = JUDGE_PROMPT.format(question=question, answer=answer)
+    return await judge.ainvoke(prompt, config)

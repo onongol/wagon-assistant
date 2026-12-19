@@ -8,8 +8,6 @@ from mcp.server.fastmcp.exceptions import ToolError
 from app import mcp_server
 from app.indexing.chunk_ids import chunk_id, chunk_key
 
-VECTOR = [1.0, 2.0]
-
 
 def make_chunk(text, page=18, page_end=18):
     return Document(
@@ -26,21 +24,15 @@ def settings(make_settings):
 
 @pytest.fixture
 def world(monkeypatch, settings):
-    world = SimpleNamespace(chunks=[], queries=[], searches=[], db_settings=object())
+    world = SimpleNamespace(chunks=[], searches=[], db_settings=object())
 
-    def embed_query(text):
-        world.queries.append(text)
-        return VECTOR
-
-    def hybrid_search(*args, **kwargs):
+    def search_documentation(*args, **kwargs):
         world.searches.append((args, kwargs))
         return world.chunks
 
-    embeddings = SimpleNamespace(embed_query=embed_query)
     monkeypatch.setattr(mcp_server, "get_settings", lambda: settings)
     monkeypatch.setattr(mcp_server, "get_database_settings", lambda: world.db_settings)
-    monkeypatch.setattr(mcp_server, "get_embeddings", lambda settings: embeddings)
-    monkeypatch.setattr(mcp_server, "hybrid_search", hybrid_search)
+    monkeypatch.setattr(mcp_server, "search_documentation", search_documentation)
     return world
 
 
@@ -71,21 +63,10 @@ def test_every_chunk_follows_its_own_heading_in_order(world):
     )
 
 
-def test_search_uses_the_query_text_vector_and_settings(world, settings):
+def test_search_gets_the_query_and_settings(world, settings):
     search_docs("ползун")
-    assert world.queries == ["ползун"]
     assert world.searches == [
-        (
-            (),
-            {
-                "settings": world.db_settings,
-                "embedding_model": settings.embedding_model,
-                "query": "ползун",
-                "vector": VECTOR,
-                "max_distance": 0.45,
-                "source": None,
-            },
-        )
+        ((settings, world.db_settings, "ползун"), {"document": None})
     ]
 
 
@@ -96,7 +77,7 @@ def test_search_uses_the_query_text_vector_and_settings(world, settings):
 def test_document_limits_the_search_and_blank_means_all(world, document, source):
     search_docs("ползун", document=document)
     [(_, kwargs)] = world.searches
-    assert kwargs["source"] == source
+    assert kwargs["document"] == source
 
 
 def test_sources_of_every_found_chunk_are_returned_as_structured_content(world):

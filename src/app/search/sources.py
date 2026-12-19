@@ -6,6 +6,8 @@ from pydantic import BaseModel, ConfigDict
 
 from app.indexing.chunk_ids import chunk_id
 
+SEARCH_TOOL = "search_docs"
+
 
 class Source(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -24,6 +26,13 @@ class Source(BaseModel):
     @property
     def label(self) -> str:
         return f"[{self.place}]"
+
+    def overlaps(self, other: Source) -> bool:
+        return (
+            self.document == other.document
+            and self.page <= other.page_end
+            and other.page <= self.page_end
+        )
 
 
 class FoundSource(Source):
@@ -48,7 +57,7 @@ def found_sources(messages: Sequence[BaseMessage]) -> dict[str, Source]:
     for message in messages:
         if not (
             isinstance(message, ToolMessage)
-            and message.name == "search_docs"
+            and message.name == SEARCH_TOOL
             and message.artifact
         ):
             continue

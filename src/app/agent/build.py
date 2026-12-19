@@ -10,6 +10,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from app.agent.prompt import SYSTEM_PROMPT
 from app.agent.tools import open_docs_tools
+from app.search.sources import SEARCH_TOOL
 
 MAX_SEARCHES = 3
 RETRIES_AFTER_LIMIT = 4
@@ -33,7 +34,7 @@ def build_agent(model: BaseChatModel, tools: Sequence[BaseTool]) -> CompiledStat
         system_prompt=SYSTEM_PROMPT,
         checkpointer=InMemorySaver(),
         middleware=[
-            ToolCallLimitMiddleware(tool_name="search_docs", run_limit=MAX_SEARCHES)
+            ToolCallLimitMiddleware(tool_name=SEARCH_TOOL, run_limit=MAX_SEARCHES)
         ],
     ).with_config(recursion_limit=MAX_STEPS)
 
