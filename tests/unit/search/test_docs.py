@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
@@ -7,6 +8,7 @@ from app.search import docs
 
 VECTOR = [1.0, 2.0]
 DB_SETTINGS = object()
+CONN = object()
 
 
 @pytest.fixture
@@ -16,7 +18,7 @@ def settings(make_settings):
 
 @pytest.fixture
 def world(monkeypatch):
-    world = SimpleNamespace(queries=[], searches=[], embedded_with=[])
+    world = SimpleNamespace(queries=[], searches=[], embedded_with=[], connected=[])
 
     def embed_query(text):
         world.queries.append(text)
@@ -30,8 +32,13 @@ def world(monkeypatch):
         world.searches.append((args, kwargs))
         return ["chunk"]
 
+    def connect_read_only(db_settings):
+        world.connected.append(db_settings)
+        return nullcontext(CONN)
+
     monkeypatch.setattr(docs, "get_embeddings", get_embeddings)
     monkeypatch.setattr(docs, "hybrid_search", hybrid_search)
+    monkeypatch.setattr(docs, "connect_read_only", connect_read_only)
     return world
 
 
@@ -41,9 +48,10 @@ def test_search_uses_the_query_vector_model_and_threshold(world, settings):
     assert chunks == ["chunk"]
     assert world.embedded_with == [settings]
     assert world.queries == ["ползун"]
+    assert world.connected == [DB_SETTINGS]
     assert world.searches == [
         (
-            (DB_SETTINGS, ChunkTable(settings.embedding_model), "ползун", VECTOR),
+            (CONN, ChunkTable(settings.embedding_model), "ползун", VECTOR),
             {
                 "limit": docs.DOCS_LIMIT,
                 "max_distance": 0.45,

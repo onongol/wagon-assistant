@@ -3,8 +3,7 @@ from pgvector import HalfVector
 from psycopg import sql
 
 from app.db.chunk_table import ChunkTable
-from app.db.config import DatabaseSettings
-from app.search.rows import READ_COLUMNS, SOURCE_FILTER, connect_read_only, to_documents
+from app.search.rows import READ_COLUMNS, SOURCE_FILTER, ReadConnection, to_documents
 
 QUERY = sql.SQL(
     """
@@ -18,7 +17,7 @@ QUERY = sql.SQL(
 
 
 def search_by_vector(
-    settings: DatabaseSettings,
+    conn: ReadConnection,
     table: ChunkTable,
     vector: list[float],
     *,
@@ -36,9 +35,8 @@ def search_by_vector(
     )
     params = {"vector": HalfVector(vector).to_text(), "limit": limit, "source": source}
 
-    with connect_read_only(settings) as conn:
-        conn.execute("SET LOCAL hnsw.iterative_scan = strict_order")
-        rows = conn.execute(query, params).fetchall()
+    conn.execute("SET LOCAL hnsw.iterative_scan = strict_order")
+    rows = conn.execute(query, params).fetchall()
 
     return to_documents(
         [row for row in rows if max_distance is None or row["distance"] <= max_distance]

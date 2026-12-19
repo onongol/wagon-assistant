@@ -2,8 +2,7 @@ from langchain_core.documents import Document
 from psycopg import sql
 
 from app.db.chunk_table import ChunkTable
-from app.db.config import DatabaseSettings
-from app.search.rows import READ_COLUMNS, SOURCE_FILTER, connect_read_only, to_documents
+from app.search.rows import READ_COLUMNS, SOURCE_FILTER, ReadConnection, to_documents
 
 QUERY = sql.SQL(
     """
@@ -22,7 +21,7 @@ QUERY = sql.SQL(
 
 
 def search_by_clause(
-    settings: DatabaseSettings,
+    conn: ReadConnection,
     table: ChunkTable,
     clause: str,
     *,
@@ -41,7 +40,6 @@ def search_by_clause(
     )
     params = {"clause": clause, "limit": limit, "source": source}
 
-    with connect_read_only(settings) as conn:
-        rows = conn.execute(query, params).fetchall()
+    rows = conn.execute(query, params).fetchall()
 
     return to_documents(rows)

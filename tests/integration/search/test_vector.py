@@ -39,8 +39,8 @@ def ids(chunks):
 
 
 @pytest.mark.parametrize("limit", [1, 2, 3])
-def test_nearest_chunks_come_first_up_to_the_limit(settings, table, limit):
-    found = search_by_vector(settings, table, QUERY, limit=limit)
+def test_nearest_chunks_come_first_up_to_the_limit(conn, table, limit):
+    found = search_by_vector(conn, table, QUERY, limit=limit)
     assert ids(found) == ["near", "middle", "far"][:limit]
 
 
@@ -49,12 +49,12 @@ def test_nearest_chunks_come_first_up_to_the_limit(settings, table, limit):
     [(QUERY, ["near", "middle"]), ([-1.0, -1.0], [])],
     ids=["some", "none"],
 )
-def test_chunks_beyond_max_distance_are_left_out(settings, table, query, expected):
-    assert ids(search_by_vector(settings, table, query, max_distance=0.6)) == expected
+def test_chunks_beyond_max_distance_are_left_out(conn, table, query, expected):
+    assert ids(search_by_vector(conn, table, query, max_distance=0.6)) == expected
 
 
-def test_found_chunk_keeps_text_and_citation_fields(settings, table):
-    [chunk] = search_by_vector(settings, table, VECTORS["middle"], limit=1)
+def test_found_chunk_keeps_text_and_citation_fields(conn, table):
+    [chunk] = search_by_vector(conn, table, VECTORS["middle"], limit=1)
     assert chunk.id == "middle"
     assert chunk.page_content == "текст middle"
     assert chunk.metadata == {
@@ -66,32 +66,32 @@ def test_found_chunk_keeps_text_and_citation_fields(settings, table):
     }
 
 
-def test_only_the_requested_model_is_searched(settings, table, new_table):
+def test_only_the_requested_model_is_searched(conn, settings, table, new_table):
     other = new_table()
     save_chunks(settings, other, [make_chunk("other")], [QUERY])
-    assert ids(search_by_vector(settings, other, QUERY)) == ["other"]
-    assert "other" not in ids(search_by_vector(settings, table, QUERY))
+    assert ids(search_by_vector(conn, other, QUERY)) == ["other"]
+    assert "other" not in ids(search_by_vector(conn, table, QUERY))
 
 
 @pytest.mark.parametrize("source", ["Инструкция № 808", "инструкция", "808"])
 def test_source_keeps_only_documents_whose_name_contains_it(
-    settings, new_table, source
+    conn, settings, new_table, source
 ):
     table = new_table()
     chunks = [make_chunk("pr"), make_chunk("i808", "Инструкция № 808-2022 ПКБ ЦВ")]
     save_chunks(settings, table, chunks, [QUERY, [1.0, 0.5]])
-    assert ids(search_by_vector(settings, table, QUERY, source=source)) == ["i808"]
+    assert ids(search_by_vector(conn, table, QUERY, source=source)) == ["i808"]
 
 
-def test_unknown_source_finds_nothing(settings, table):
-    assert search_by_vector(settings, table, QUERY, source="ГОСТ") == []
+def test_unknown_source_finds_nothing(conn, table):
+    assert search_by_vector(conn, table, QUERY, source="ГОСТ") == []
 
 
-def test_source_finds_far_chunks_past_the_index_candidates(settings, new_table):
+def test_source_finds_far_chunks_past_the_index_candidates(conn, settings, new_table):
     table = new_table()
     near = [make_chunk(f"near-{i}") for i in range(INDEX_ROWS)]
     far = [make_chunk(f"far-{i}", "Инструкция № 808") for i in range(3)]
     vectors = [[1.0, i / INDEX_ROWS] for i in range(INDEX_ROWS)] + [[0.0, 1.0]] * 3
     save_chunks(settings, table, near + far, vectors)
-    found = search_by_vector(settings, table, QUERY, source="808")
+    found = search_by_vector(conn, table, QUERY, source="808")
     assert sorted(ids(found)) == ["far-0", "far-1", "far-2"]

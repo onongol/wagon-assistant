@@ -2,8 +2,7 @@ from langchain_core.documents import Document
 from psycopg import sql
 
 from app.db.chunk_table import TEXT_CONFIG, ChunkTable
-from app.db.config import DatabaseSettings
-from app.search.rows import READ_COLUMNS, SOURCE_FILTER, connect_read_only, to_documents
+from app.search.rows import READ_COLUMNS, SOURCE_FILTER, ReadConnection, to_documents
 
 MATCH = sql.SQL(
     """COALESCE(cardinality(ARRAY(
@@ -28,7 +27,7 @@ QUERY = sql.SQL(
 
 
 def search_by_text(
-    settings: DatabaseSettings,
+    conn: ReadConnection,
     table: ChunkTable,
     query: str,
     *,
@@ -59,8 +58,7 @@ def search_by_text(
         "source": source,
     }
 
-    with connect_read_only(settings) as conn:
-        rows = conn.execute(search, params).fetchall()
+    rows = conn.execute(search, params).fetchall()
 
     # <@> is the negated BM25 score, so the index can sort ascending
     for row in rows:

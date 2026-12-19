@@ -5,6 +5,7 @@ from app.db.chunk_table import ChunkTable
 from app.db.config import DatabaseSettings
 from app.llm import get_embeddings
 from app.search.hybrid import hybrid_search
+from app.search.rows import connect_read_only
 
 DOCS_LIMIT = 5
 
@@ -22,12 +23,14 @@ def search_documentation(
     The embedding model and the distance threshold come from `settings`, so the
     search evaluation measures what the agent sees.
     """
-    return hybrid_search(
-        db_settings,
-        ChunkTable(settings.embedding_model),
-        query,
-        get_embeddings(settings).embed_query(query),
-        limit=limit,
-        max_distance=settings.search_max_distance_docs,
-        source=document,
-    )
+    vector = get_embeddings(settings).embed_query(query)
+    with connect_read_only(db_settings) as conn:
+        return hybrid_search(
+            conn,
+            ChunkTable(settings.embedding_model),
+            query,
+            vector,
+            limit=limit,
+            max_distance=settings.search_max_distance_docs,
+            source=document,
+        )

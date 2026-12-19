@@ -9,6 +9,8 @@ from app.db.chunk_table import COLUMNS
 from app.db.config import DatabaseSettings
 from app.db.connect import connect
 
+type ReadConnection = psycopg.Connection[dict[str, Any]]
+
 NOT_READ = ("position", "clauses", "embedding", "stems")
 READ_COLUMNS = sql.SQL(", ").join(
     sql.Identifier(column) for column in COLUMNS if column not in NOT_READ
@@ -18,7 +20,7 @@ SOURCE_FILTER = sql.SQL(
 )
 
 
-def connect_read_only(settings: DatabaseSettings) -> psycopg.Connection[dict[str, Any]]:
+def connect_read_only(settings: DatabaseSettings) -> ReadConnection:
     conn = connect(settings)
     conn.read_only = True
     conn.row_factory = dict_row

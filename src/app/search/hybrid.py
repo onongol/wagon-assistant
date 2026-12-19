@@ -3,8 +3,8 @@ import re
 from langchain_core.documents import Document
 
 from app.db.chunk_table import ChunkTable
-from app.db.config import DatabaseSettings
 from app.search.clause import search_by_clause
+from app.search.rows import ReadConnection
 from app.search.rrf import rrf
 from app.search.text import search_by_text
 from app.search.vector import search_by_vector
@@ -49,7 +49,7 @@ def pin_first(
 
 
 def hybrid_search(
-    settings: DatabaseSettings,
+    conn: ReadConnection,
     table: ChunkTable,
     query: str,
     vector: list[float],
@@ -71,7 +71,7 @@ def hybrid_search(
     clause = find_clause_number(query)
     by_clause = (
         search_by_clause(
-            settings,
+            conn,
             table,
             clause,
             limit=limit,
@@ -81,7 +81,7 @@ def hybrid_search(
         else []
     )
     by_vector = search_by_vector(
-        settings,
+        conn,
         table,
         vector,
         limit=CANDIDATES,
@@ -89,7 +89,7 @@ def hybrid_search(
         source=source,
     )
     by_text = search_by_text(
-        settings,
+        conn,
         table,
         query,
         limit=CANDIDATES,
