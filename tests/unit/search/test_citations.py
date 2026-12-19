@@ -50,18 +50,18 @@ def test_renders_citations(answer, text):
 def test_lists_cited_sources_once_in_order_of_answer():
     found = [search_result()]
     cited = cite(found, "[bbbbbb], [aaaaaa], [cccccc] и снова [bbbbbb]")
-    assert cited.sources == [CV, PR_NK]
+    assert cited.sources == (CV, PR_NK)
 
 
 def test_counts_each_distinct_citation_once():
     found = [search_result({"bbbbbb": CV})]
     cited = cite(found, "[bbbbbb], [BBBBBB], [ffffff] и [ffffff]")
-    assert (cited.citations, cited.unsupported) == (["bbbbbb", "ffffff"], ["ffffff"])
+    assert (cited.citations, cited.unsupported) == (("bbbbbb", "ffffff"), ("ffffff",))
 
 
 def test_written_citation_is_unsupported_even_if_search_found_it():
     cited = cite([search_result({"bbbbbb": CV})], "Норма [ЦВ-944,  стр. 5].")
-    assert (cited.sources, cited.unsupported) == ([], ["[ЦВ-944, стр. 5]"])
+    assert (cited.sources, cited.unsupported) == ((), ("[ЦВ-944, стр. 5]",))
 
 
 @pytest.mark.parametrize(
@@ -81,21 +81,29 @@ def test_written_citation_is_unsupported_even_if_search_found_it():
 def test_written_citation_in_other_form_is_marked_unsupported(written):
     cited = cite([search_result()], f"Норма {written}.")
     assert cited.text == f"Норма {written} {UNSUPPORTED}."
-    assert cited.unsupported == [" ".join(written.split())]
+    assert cited.unsupported == (" ".join(written.split()),)
 
 
 def test_written_citation_of_document_never_found_without_page_word_is_missed():
     answer = "Норма [ГОСТ 1234, 5]."
     cited = cite([search_result()], answer)
-    assert (cited.text, cited.unsupported) == (answer, [])
+    assert (cited.text, cited.unsupported) == (answer, ())
 
 
 def test_citation_without_any_search_is_unsupported():
     cited = cite([AIMessage("ответ")], "Норма [bbbbbb].")
-    assert (cited.sources, cited.unsupported) == ([], ["bbbbbb"])
+    assert (cited.sources, cited.unsupported) == ((), ("bbbbbb",))
 
 
 def test_answer_without_citations_is_left_as_is():
     answer = "Не нашёл в документации."
     cited = cite([search_result({"bbbbbb": CV})], answer)
-    assert cited == CitedAnswer(text=answer, citations=[], sources=[], unsupported=[])
+    assert cited == CitedAnswer(text=answer, citations=(), sources=(), unsupported=())
+
+
+@pytest.mark.parametrize("document", ["", "   "])
+def test_source_without_document_name_marks_no_brackets(document):
+    nameless = Source(document=document, page=1, page_end=1)
+    answer = "Норма [примечание]."
+    cited = cite([search_result({"bbbbbb": nameless})], answer)
+    assert (cited.text, cited.unsupported) == (answer, ())

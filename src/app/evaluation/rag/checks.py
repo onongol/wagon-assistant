@@ -53,7 +53,7 @@ def check_answer(
     found = found_sources(searches).values()
 
     return Checks(
-        unsupported_citations=cited.unsupported,
+        unsupported_citations=list(cited.unsupported),
         searches=len(searches),
         found=bool(found),
         refused=bool(REFUSAL.search(cited.text)),

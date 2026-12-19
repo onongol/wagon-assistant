@@ -70,7 +70,7 @@ def test_answer_is_cited_and_recorded(recorded):
 
     assert reply.cited.text == "Не менее 25 мм [ПР НК, стр. 12]."
     assert [s.model_dump() for s in reply.cited.sources] == [SOURCE]
-    assert reply.cited.unsupported == []
+    assert reply.cited.unsupported == ()
 
     [(db_settings, answer)] = recorded
     assert db_settings is DB_SETTINGS
