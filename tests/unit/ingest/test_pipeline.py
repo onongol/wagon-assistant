@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from langchain_core.documents import Document
 
+from app.db.chunk_table import ChunkTable
 from app.db.config import DatabaseSettings
 from app.ingest import pipeline
 from app.ingest.document import ListedDocument
@@ -47,7 +48,7 @@ class FakeWorld:
         self.batches.append(len(texts))
         return [vector_for(text) for text in texts]
 
-    def save_chunk(self, *args):
+    def save_chunks(self, *args):
         self.saved.append(args)
 
 
@@ -74,7 +75,7 @@ def world(monkeypatch, make_settings, db_settings):
         "parse_document",
         "mark_page_furniture",
         "chunk_document",
-        "save_chunk",
+        "save_chunks",
     ):
         monkeypatch.setattr(pipeline, name, getattr(world, name))
     return world
@@ -85,9 +86,9 @@ def test_saves_all_chunks_with_their_own_vectors(world, db_settings):
     assert world.prepared == [db_settings]
     assert world.marked == ["A", "B"]
     assert world.batches == [100, 100, 50]
-    [(saved_settings, model, chunks, vectors)] = world.saved
+    [(saved_settings, table, chunks, vectors)] = world.saved
     assert saved_settings is db_settings
-    assert model == "embedding-model"
+    assert table == ChunkTable("embedding-model")
     assert [chunk.id for chunk in chunks] == [
         f"{source}:{i}" for source, count in world.counts.items() for i in range(count)
     ]

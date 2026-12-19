@@ -1,67 +1,68 @@
 from langchain_core.documents import Document
 from psycopg import sql
-from psycopg.rows import dict_row
 
+from app.db.chunk_table import TEXT_CONFIG, ChunkTable
 from app.db.config import DatabaseSettings
-from app.db.connect import bm25_index_name, connect, table_name
+from app.search.rows import READ_COLUMNS, SOURCE_FILTER, connect_read_only, to_documents
+
+MATCH = sql.SQL(
+    """COALESCE(cardinality(ARRAY(
+        SELECT unnest(q.stems) INTERSECT SELECT unnest(chunk.stems)
+    ))::float / NULLIF(cardinality(q.stems), 0), 0)"""
+)
+# greatest(...) folds "match > 0" into the min_match check: match is 0 or >= 1/n
+QUERY = sql.SQL(
+    """
+    WITH q AS (
+        SELECT tsvector_to_array(to_tsvector({config}, %(query)s)) AS stems
+    )
+    SELECT {columns},
+           content <@> to_bm25query(%(query)s, %(index)s) AS bm25,
+           {match} AS match
+    FROM {table} AS chunk, q
+    WHERE {match} >= greatest(%(min_match)s, 1e-9) AND {source_filter}
+    ORDER BY bm25
+    LIMIT %(limit)s
+    """
+)
 
 
 def search_by_text(
     settings: DatabaseSettings,
-    embedding_model: str,
+    table: ChunkTable,
     query: str,
+    *,
     limit: int = 5,
     min_match: float = 0.0,
     source: str | None = None,
 ) -> list[Document]:
-    """Return the chunks with the highest BM25 score, best first.
+    """Return the chunks by BM25, best first; may be empty.
 
-    `match` in the metadata is the share of the query word stems found in
-    the chunk. Chunks without any query word or with `match` below
-    `min_match` are left out, so the list may be empty. With `source`, only
-    documents whose name contains it are searched.
+    `match` is the share of query stems in the chunk; below `min_match` or 0
+    the chunk is left out.
 
     Raises:
         psycopg.errors.UndefinedTable: Nothing is indexed for this model yet.
     """
-    search = sql.SQL(
-        """
-        WITH query AS (
-            SELECT tsvector_to_array(to_tsvector('russian', %(query)s)) AS stems
-        )
-        SELECT id, source, section, page, page_end, content,
-               -(content <@> to_bm25query(%(query)s, %(index)s)) AS score,
-               shared.match
-        FROM {}, query, LATERAL (
-            SELECT COALESCE(cardinality(ARRAY(
-                SELECT unnest(query.stems)
-                INTERSECT
-                SELECT unnest(tsvector_to_array(to_tsvector('russian', content)))
-            ))::float / NULLIF(cardinality(query.stems), 0), 0) AS match
-        ) AS shared
-        WHERE shared.match > 0 AND shared.match >= %(min_match)s
-          AND (
-              %(source)s::text IS NULL
-              OR strpos(lower(source), lower(%(source)s)) > 0
-          )
-        ORDER BY content <@> to_bm25query(%(query)s, %(index)s)
-        LIMIT %(limit)s
-        """
-    ).format(table_name(embedding_model))
+    search = QUERY.format(
+        config=sql.Literal(TEXT_CONFIG),
+        columns=READ_COLUMNS,
+        match=MATCH,
+        table=table.name,
+        source_filter=SOURCE_FILTER,
+    )
     params = {
         "query": query,
-        "index": bm25_index_name(embedding_model),
+        "index": table.bm25_index,
         "limit": limit,
         "min_match": min_match,
         "source": source,
     }
 
-    with connect(settings) as conn:
-        conn.read_only = True
-        with conn.cursor(row_factory=dict_row) as cur:
-            rows = cur.execute(search, params).fetchall()
+    with connect_read_only(settings) as conn:
+        rows = conn.execute(search, params).fetchall()
 
-    return [
-        Document(id=row.pop("id"), page_content=row.pop("content"), metadata=row)
-        for row in rows
-    ]
+    # <@> is the negated BM25 score, so the index can sort ascending
+    for row in rows:
+        row["score"] = -row.pop("bm25")
+    return to_documents(rows)

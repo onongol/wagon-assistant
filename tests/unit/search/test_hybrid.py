@@ -3,11 +3,17 @@ from types import SimpleNamespace
 import pytest
 from langchain_core.documents import Document
 
+from app.db.chunk_table import ChunkTable
 from app.search import hybrid as module
-from app.search.hybrid import CANDIDATES, MIN_MATCH, hybrid_search, pin_first
+from app.search.hybrid import (
+    CANDIDATES,
+    MIN_MATCH,
+    hybrid_search,
+    pin_first,
+)
 
 SETTINGS = object()
-MODEL = "embedding-model"
+TABLE = ChunkTable("embedding-model")
 QUERY = "трещина колёсной пары"
 VECTOR = [1.0, 0.0]
 
@@ -26,21 +32,19 @@ def world(monkeypatch):
         by_clause=[], by_vector=[], by_text=[], calls=[], sources={}
     )
 
-    def search_by_clause(*, settings, embedding_model, clause, limit, source):
-        world.calls.append(("clause", settings, embedding_model, clause, limit))
+    def search_by_clause(settings, table, clause, *, limit, source):
+        world.calls.append(("clause", settings, table, clause, limit))
         world.sources["clause"] = source
         return world.by_clause
 
-    def search_by_vector(
-        *, settings, embedding_model, vector, limit, max_distance, source
-    ):
-        world.calls.append(("vector", settings, embedding_model, vector, limit))
+    def search_by_vector(settings, table, vector, *, limit, max_distance, source):
+        world.calls.append(("vector", settings, table, vector, limit))
         world.max_distance = max_distance
         world.sources["vector"] = source
         return world.by_vector
 
-    def search_by_text(*, settings, embedding_model, query, limit, min_match, source):
-        world.calls.append(("text", settings, embedding_model, query, limit, min_match))
+    def search_by_text(settings, table, query, *, limit, min_match, source):
+        world.calls.append(("text", settings, table, query, limit, min_match))
         world.sources["text"] = source
         return world.by_text
 
@@ -51,37 +55,37 @@ def world(monkeypatch):
 
 
 def test_both_searches_get_the_query_candidates_and_filters(world):
-    hybrid_search(SETTINGS, MODEL, QUERY, VECTOR, max_distance=0.45)
+    hybrid_search(SETTINGS, TABLE, QUERY, VECTOR, max_distance=0.45)
     assert world.calls == [
-        ("vector", SETTINGS, MODEL, VECTOR, CANDIDATES),
-        ("text", SETTINGS, MODEL, QUERY, CANDIDATES, MIN_MATCH),
+        ("vector", SETTINGS, TABLE, VECTOR, CANDIDATES),
+        ("text", SETTINGS, TABLE, QUERY, CANDIDATES, MIN_MATCH),
     ]
     assert world.max_distance == 0.45
 
 
 @pytest.mark.parametrize("source", [None, "ПР НК"])
 def test_every_search_gets_the_document_filter(world, source):
-    hybrid_search(SETTINGS, MODEL, "пункт 4.5", VECTOR, source=source)
+    hybrid_search(SETTINGS, TABLE, "пункт 4.5", VECTOR, source=source)
     assert world.sources == {"clause": source, "vector": source, "text": source}
 
 
 def test_exact_word_match_is_found_when_vectors_are_too_far(world):
     world.by_vector = []
     world.by_text = [chunk("exact", match=1.0)]
-    assert ids(hybrid_search(SETTINGS, MODEL, QUERY, VECTOR, max_distance=0.1)) == [
+    assert ids(hybrid_search(SETTINGS, TABLE, QUERY, VECTOR, max_distance=0.1)) == [
         "exact"
     ]
 
 
 def test_clause_named_in_query_is_searched_with_the_limit(world):
-    hybrid_search(SETTINGS, MODEL, "Что требует п. 2.8.3?", VECTOR, limit=3)
-    assert world.calls[0] == ("clause", SETTINGS, MODEL, "2.8.3", 3)
+    hybrid_search(SETTINGS, TABLE, "Что требует п. 2.8.3?", VECTOR, limit=3)
+    assert world.calls[0] == ("clause", SETTINGS, TABLE, "2.8.3", 3)
 
 
 def test_clause_chunks_come_before_hybrid_ones(world):
     world.by_clause = [chunk("clause")]
     world.by_text = [chunk("text")]
-    found = hybrid_search(SETTINGS, MODEL, "пункт 2.8.3", VECTOR)
+    found = hybrid_search(SETTINGS, TABLE, "пункт 2.8.3", VECTOR)
     assert ids(found) == ["clause", "text"]
 
 
@@ -92,7 +96,7 @@ def test_clause_chunks_of_the_better_ranked_document_come_first(world):
         chunk("pr:1", source="ПР НК"),
     ]
     world.by_text = [chunk("pr:9", source="ПР НК"), chunk("808:9", source="808")]
-    found = hybrid_search(SETTINGS, MODEL, "пункт 4.5", VECTOR, limit=3)
+    found = hybrid_search(SETTINGS, TABLE, "пункт 4.5", VECTOR, limit=3)
     assert ids(found) == ["pr:1", "808:1", "808:2"]
 
 

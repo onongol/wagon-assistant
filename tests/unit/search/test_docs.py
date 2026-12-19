@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.db.chunk_table import ChunkTable
 from app.search import docs
 
 VECTOR = [1.0, 2.0]
@@ -42,12 +43,8 @@ def test_search_uses_the_query_vector_model_and_threshold(world, settings):
     assert world.queries == ["ползун"]
     assert world.searches == [
         (
-            (),
+            (DB_SETTINGS, ChunkTable(settings.embedding_model), "ползун", VECTOR),
             {
-                "settings": DB_SETTINGS,
-                "embedding_model": settings.embedding_model,
-                "query": "ползун",
-                "vector": VECTOR,
                 "limit": docs.DOCS_LIMIT,
                 "max_distance": 0.45,
                 "source": None,

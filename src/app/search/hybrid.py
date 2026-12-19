@@ -1,5 +1,6 @@
 from langchain_core.documents import Document
 
+from app.db.chunk_table import ChunkTable
 from app.db.config import DatabaseSettings
 from app.search.clause import find_clause_number, search_by_clause
 from app.search.rrf import rrf
@@ -39,9 +40,10 @@ def pin_first(
 
 def hybrid_search(
     settings: DatabaseSettings,
-    embedding_model: str,
+    table: ChunkTable,
     query: str,
     vector: list[float],
+    *,
     limit: int = 5,
     max_distance: float | None = None,
     source: str | None = None,
@@ -59,9 +61,9 @@ def hybrid_search(
     clause = find_clause_number(query)
     by_clause = (
         search_by_clause(
-            settings=settings,
-            embedding_model=embedding_model,
-            clause=clause,
+            settings,
+            table,
+            clause,
             limit=limit,
             source=source,
         )
@@ -69,17 +71,17 @@ def hybrid_search(
         else []
     )
     by_vector = search_by_vector(
-        settings=settings,
-        embedding_model=embedding_model,
-        vector=vector,
+        settings,
+        table,
+        vector,
         limit=CANDIDATES,
         max_distance=max_distance,
         source=source,
     )
     by_text = search_by_text(
-        settings=settings,
-        embedding_model=embedding_model,
-        query=query,
+        settings,
+        table,
+        query,
         limit=CANDIDATES,
         min_match=MIN_MATCH,
         source=source,

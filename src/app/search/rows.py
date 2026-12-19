@@ -1,0 +1,36 @@
+from typing import Any
+
+import psycopg
+from langchain_core.documents import Document
+from psycopg import sql
+from psycopg.rows import dict_row
+
+from app.db.chunk_table import COLUMNS
+from app.db.config import DatabaseSettings
+from app.db.connect import connect
+
+NOT_READ = ("position", "clauses", "embedding", "stems")
+READ_COLUMNS = sql.SQL(", ").join(
+    sql.Identifier(column) for column in COLUMNS if column not in NOT_READ
+)
+SOURCE_FILTER = sql.SQL(
+    "(%(source)s::text IS NULL OR strpos(lower(source), lower(%(source)s)) > 0)"
+)
+
+
+def connect_read_only(settings: DatabaseSettings) -> psycopg.Connection[dict[str, Any]]:
+    conn = connect(settings)
+    conn.read_only = True
+    conn.row_factory = dict_row
+    return conn
+
+
+def to_documents(rows: list[dict[str, Any]]) -> list[Document]:
+    return [
+        Document(
+            id=row["id"],
+            page_content=row["content"],
+            metadata={k: v for k, v in row.items() if k not in ("id", "content")},
+        )
+        for row in rows
+    ]

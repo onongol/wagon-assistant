@@ -1,6 +1,9 @@
+import uuid
+
 import pytest
 from psycopg import sql
 
+from app.db.chunk_table import ChunkTable
 from app.db.config import DatabaseSettings, get_database_settings
 from app.db.connect import connect, prepare_database
 
@@ -27,3 +30,17 @@ def settings() -> DatabaseSettings:
     test = main.model_copy(update={"db": TEST_DB})
     prepare_database(test)
     return test
+
+
+@pytest.fixture
+def new_table(settings):
+    tables = []
+
+    def create() -> ChunkTable:
+        tables.append(ChunkTable(f"test-{uuid.uuid4().hex}"))
+        return tables[-1]
+
+    yield create
+    with connect(settings) as conn:
+        for table in tables:
+            table.drop(conn)
