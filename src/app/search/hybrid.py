@@ -1,14 +1,24 @@
+import re
+
 from langchain_core.documents import Document
 
 from app.db.chunk_table import ChunkTable
 from app.db.config import DatabaseSettings
-from app.search.clause import find_clause_number, search_by_clause
+from app.search.clause import search_by_clause
 from app.search.rrf import rrf
 from app.search.text import search_by_text
 from app.search.vector import search_by_vector
 
 CANDIDATES = 20
 MIN_MATCH = 0.5
+CLAUSE_IN_QUERY = re.compile(r"\b(?:пункт\w*|пп?\.?)\s*(\d+(?:\.\d+)+)", re.IGNORECASE)
+
+
+def find_clause_number(query: str) -> str | None:
+    """Return the clause number the query names ("п. 2.8.3" -> "2.8.3"), if any."""
+    match = CLAUSE_IN_QUERY.search(query)
+
+    return match.group(1) if match else None
 
 
 def order_sources_by_rank(
