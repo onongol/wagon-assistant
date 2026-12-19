@@ -1,6 +1,5 @@
 from langchain_core.documents import Document
 from pgvector import HalfVector
-from pgvector.psycopg import register_vector
 from psycopg import sql
 
 from app.db.chunk_table import ChunkTable
@@ -9,7 +8,7 @@ from app.search.rows import READ_COLUMNS, SOURCE_FILTER, connect_read_only, to_d
 
 QUERY = sql.SQL(
     """
-    SELECT {columns}, embedding <=> %(vector)s AS distance
+    SELECT {columns}, embedding <=> %(vector)s::halfvec AS distance
     FROM {table}
     WHERE {source_filter}
     ORDER BY distance
@@ -35,10 +34,9 @@ def search_by_vector(
     query = QUERY.format(
         columns=READ_COLUMNS, table=table.name, source_filter=SOURCE_FILTER
     )
-    params = {"vector": HalfVector(vector), "limit": limit, "source": source}
+    params = {"vector": HalfVector(vector).to_text(), "limit": limit, "source": source}
 
     with connect_read_only(settings) as conn:
-        register_vector(conn)
         conn.execute("SET LOCAL hnsw.iterative_scan = strict_order")
         rows = conn.execute(query, params).fetchall()
 
