@@ -6,23 +6,36 @@ from typing import Any
 import psycopg
 from psycopg import sql
 
+from app.indexing.chunk_fields import (
+    CLAUSES,
+    CONTENT,
+    EMBEDDING,
+    ID,
+    PAGE,
+    PAGE_END,
+    POSITION,
+    SECTION,
+    SOURCE,
+)
+
 TEXT_CONFIG = "russian"
+STEMS = "stems"
 COLUMNS = {
-    "id": sql.SQL("text PRIMARY KEY"),
-    "source": sql.SQL("text NOT NULL"),
-    "position": sql.SQL("integer NOT NULL"),
-    "section": sql.SQL("text NOT NULL"),
-    "page": sql.SQL("integer NOT NULL"),
-    "page_end": sql.SQL("integer NOT NULL"),
-    "clauses": sql.SQL("text[] NOT NULL"),
-    "content": sql.SQL("text NOT NULL"),
-    "embedding": sql.SQL("halfvec({dimensions}) NOT NULL"),
-    "stems": sql.SQL(
+    ID: sql.SQL("text PRIMARY KEY"),
+    SOURCE: sql.SQL("text NOT NULL"),
+    POSITION: sql.SQL("integer NOT NULL"),
+    SECTION: sql.SQL("text NOT NULL"),
+    PAGE: sql.SQL("integer NOT NULL"),
+    PAGE_END: sql.SQL("integer NOT NULL"),
+    CLAUSES: sql.SQL("text[] NOT NULL"),
+    CONTENT: sql.SQL("text NOT NULL"),
+    EMBEDDING: sql.SQL("halfvec({dimensions}) NOT NULL"),
+    STEMS: sql.SQL(
         "text[] GENERATED ALWAYS AS "
         "(tsvector_to_array(to_tsvector({config}, content))) STORED"
     ),
 }
-GENERATED = ("stems",)
+GENERATED = (STEMS,)
 
 
 @dataclass(frozen=True)

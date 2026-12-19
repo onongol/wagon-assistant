@@ -5,13 +5,14 @@ from langchain_core.documents import Document
 from psycopg import sql
 from psycopg.rows import dict_row
 
-from app.db.chunk_table import COLUMNS
+from app.db.chunk_table import COLUMNS, STEMS
 from app.db.config import DatabaseSettings
 from app.db.connect import connect
+from app.indexing.chunk_fields import CLAUSES, CONTENT, EMBEDDING, ID, POSITION
 
 type ReadConnection = psycopg.Connection[dict[str, Any]]
 
-NOT_READ = ("position", "clauses", "embedding", "stems")
+NOT_READ = (POSITION, CLAUSES, EMBEDDING, STEMS)
 READ_COLUMNS = sql.SQL(", ").join(
     sql.Identifier(column) for column in COLUMNS if column not in NOT_READ
 )
@@ -30,9 +31,9 @@ def connect_read_only(settings: DatabaseSettings) -> ReadConnection:
 def to_documents(rows: list[dict[str, Any]]) -> list[Document]:
     return [
         Document(
-            id=row["id"],
-            page_content=row["content"],
-            metadata={k: v for k, v in row.items() if k not in ("id", "content")},
+            id=row[ID],
+            page_content=row[CONTENT],
+            metadata={k: v for k, v in row.items() if k not in (ID, CONTENT)},
         )
         for row in rows
     ]

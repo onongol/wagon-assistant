@@ -1,6 +1,8 @@
 from langchain_core.documents import Document
 from pydantic import BaseModel, ConfigDict
 
+from app.indexing.chunk_fields import PAGE, PAGE_END, SOURCE
+
 
 class Source(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -30,4 +32,4 @@ class Source(BaseModel):
 
 def source_of(chunk: Document) -> Source:
     meta = chunk.metadata
-    return Source(document=meta["source"], page=meta["page"], page_end=meta["page_end"])
+    return Source(document=meta[SOURCE], page=meta[PAGE], page_end=meta[PAGE_END])

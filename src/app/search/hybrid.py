@@ -3,6 +3,7 @@ import re
 from langchain_core.documents import Document
 
 from app.db.chunk_table import ChunkTable
+from app.indexing.chunk_fields import SOURCE
 from app.search.clause import search_by_clause
 from app.search.rows import ReadConnection
 from app.search.rrf import rrf
@@ -30,11 +31,11 @@ def order_sources_by_rank(
     """
     source_place: dict[str, int] = {}
     for place, doc in enumerate(ranked):
-        source_place.setdefault(doc.metadata.get("source"), place)
+        source_place.setdefault(doc.metadata.get(SOURCE), place)
 
     return sorted(
         chunks,
-        key=lambda doc: source_place.get(doc.metadata.get("source"), len(ranked)),
+        key=lambda doc: source_place.get(doc.metadata.get(SOURCE), len(ranked)),
     )
 
 

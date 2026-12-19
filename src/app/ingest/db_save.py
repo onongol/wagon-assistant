@@ -5,6 +5,7 @@ from pgvector.psycopg import register_vector
 from app.db.chunk_table import ChunkTable
 from app.db.config import DatabaseSettings
 from app.db.connect import connect
+from app.indexing.chunk_fields import CONTENT, EMBEDDING, ID
 
 
 def save_chunks(
@@ -23,9 +24,9 @@ def save_chunks(
 
     rows = [
         {
-            "id": chunk.id,
-            "content": chunk.page_content,
-            "embedding": HalfVector(vector),
+            ID: chunk.id,
+            CONTENT: chunk.page_content,
+            EMBEDDING: HalfVector(vector),
             **chunk.metadata,
         }
         for chunk, vector in zip(chunks, vectors, strict=True)

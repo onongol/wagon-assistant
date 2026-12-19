@@ -11,6 +11,14 @@ from docling_core.transforms.serializer.markdown import MarkdownTableSerializer
 from docling_core.types.doc import DoclingDocument
 from langchain_core.documents import Document
 
+from app.indexing.chunk_fields import (
+    CLAUSES,
+    PAGE,
+    PAGE_END,
+    POSITION,
+    SECTION,
+    SOURCE,
+)
 from app.indexing.chunk_ids import chunk_key
 from app.ingest.clauses import chunk_clauses
 from app.ingest.tables import table_captions, with_caption
@@ -77,12 +85,12 @@ def chunk_document(doc: DoclingDocument, source: str) -> list[Document]:
                 id=chunk_key(source, content, repeat),
                 page_content=content,
                 metadata={
-                    "source": source,
-                    "position": position,
-                    "section": section,
-                    "page": pages[0],
-                    "page_end": pages[-1],
-                    "clauses": clauses,
+                    SOURCE: source,
+                    POSITION: position,
+                    SECTION: section,
+                    PAGE: pages[0],
+                    PAGE_END: pages[-1],
+                    CLAUSES: clauses,
                 },
             )
         )
