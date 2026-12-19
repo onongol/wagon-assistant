@@ -1,8 +1,10 @@
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
+from langchain_mcp_adapters.tools import MCPToolArtifact
 
 from app.search.citations import UNSUPPORTED, CitedAnswer, cite
-from app.search.sources import FoundSource, Source
+from app.search.docs_tool import SEARCH_TOOL, FoundSource, structured_content
+from app.search.sources import Source
 
 PR_NK = Source(document="ПР НК В.1", page=18, page_end=20)
 CV = Source(document="ЦВ-944", page=5, page_end=5)
@@ -10,15 +12,12 @@ FOUND = {"aaaaaa": PR_NK, "bbbbbb": CV, "cccccc": CV}
 
 
 def search_result(found=FOUND):
-    sources = [
-        FoundSource(id=i, **source.model_dump()).model_dump()
-        for i, source in found.items()
-    ]
+    sources = [FoundSource(id=i, **source.model_dump()) for i, source in found.items()]
     return ToolMessage(
         "текст фрагментов",
         tool_call_id="1",
-        name="search_docs",
-        artifact={"structured_content": {"sources": sources}},
+        name=SEARCH_TOOL,
+        artifact=MCPToolArtifact(structured_content=structured_content(sources)),
     )
 
 

@@ -12,7 +12,8 @@ from app.search.citation_patterns import (
     WRITTEN_GROUP,
     citation_pattern,
 )
-from app.search.sources import Source, found_sources
+from app.search.docs_tool import found_sources
+from app.search.sources import Source
 
 UNSUPPORTED = "(источник не подтверждён)"
 

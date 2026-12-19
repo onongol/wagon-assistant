@@ -2,11 +2,13 @@ import asyncio
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_mcp_adapters.tools import MCPToolArtifact
 from langgraph.errors import GraphRecursionError
 
 from app import chat_service
 from app.agent import StepLimitExceeded
 from app.chat_service import ChatService
+from app.search.docs_tool import FoundSource, structured_content
 from app.tracing.client import Tracing
 
 QUESTION = "Какая толщина гребня допускается?"
@@ -33,9 +35,11 @@ class FakeAgent:
                     "[a1b2c3] ПР НК, стр. 12\nТолщина гребня не менее 25 мм.",
                     name="search_docs",
                     tool_call_id="call-1",
-                    artifact={
-                        "structured_content": {"sources": [{"id": "a1b2c3", **SOURCE}]}
-                    },
+                    artifact=MCPToolArtifact(
+                        structured_content=structured_content(
+                            [FoundSource(id="a1b2c3", **SOURCE)]
+                        )
+                    ),
                 ),
                 AIMessage("Не менее 25 мм [a1b2c3]."),
             ]

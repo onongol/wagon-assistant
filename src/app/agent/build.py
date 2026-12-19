@@ -10,7 +10,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from app.agent.prompt import SYSTEM_PROMPT
 from app.agent.tools import open_docs_tools
-from app.search.sources import SEARCH_TOOL
+from app.search.docs_tool import SEARCH_TOOL
 
 MAX_SEARCHES = 3
 RETRIES_AFTER_LIMIT = 4

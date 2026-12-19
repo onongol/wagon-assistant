@@ -8,7 +8,12 @@ from pydantic import BeforeValidator, Field
 from app.config import get_settings
 from app.db.config import get_database_settings
 from app.search.docs import search_documentation
-from app.search.sources import SEARCH_TOOL, FoundSource, found_source_of
+from app.search.docs_tool import (
+    SEARCH_TOOL,
+    FoundSource,
+    found_source_of,
+    structured_content,
+)
 
 SEARCH_DOCS = (
     "Ищет фрагменты в нормативной документации по осмотру и ремонту вагонов. "
@@ -78,7 +83,7 @@ def search_docs(
 
     return CallToolResult(
         content=[TextContent(type="text", text=text)],
-        structuredContent={"sources": [source.model_dump() for source in found]},
+        structuredContent=structured_content(found),
     )
 
 
