@@ -6,12 +6,12 @@ from langchain_core.documents import Document
 from mcp.server.fastmcp.exceptions import ToolError
 
 from app import mcp_server
-from app.indexing.chunk_ids import chunk_id, chunk_key
+from app.indexing.chunk_ids import citation_id, make_chunk_id
 
 
 def make_chunk(text, page=18, page_end=18):
     return Document(
-        id=chunk_key("ПР НК В.1", text),
+        id=make_chunk_id("ПР НК В.1", text),
         page_content=text,
         metadata={"source": "ПР НК В.1", "page": page, "page_end": page_end},
     )
@@ -51,15 +51,15 @@ def search_docs(query, **arguments):
 def test_chunk_is_headed_by_its_id_document_and_pages(world, page_end, place):
     chunk = make_chunk("Осмотр", page_end=page_end)
     world.chunks = [chunk]
-    assert search_docs("колесо") == f"[{chunk_id(chunk)}] {place}\nОсмотр"
+    assert search_docs("колесо") == f"[{citation_id(chunk)}] {place}\nОсмотр"
 
 
 def test_every_chunk_follows_its_own_heading_in_order(world):
     first, second = make_chunk("первый", 40, 40), make_chunk("второй", 5, 5)
     world.chunks = [first, second]
     assert search_docs("колесо") == (
-        f"[{chunk_id(first)}] ПР НК В.1, стр. 40\nпервый\n\n"
-        f"[{chunk_id(second)}] ПР НК В.1, стр. 5\nвторой"
+        f"[{citation_id(first)}] ПР НК В.1, стр. 40\nпервый\n\n"
+        f"[{citation_id(second)}] ПР НК В.1, стр. 5\nвторой"
     )
 
 
@@ -87,8 +87,8 @@ def test_sources_of_every_found_chunk_are_returned_as_structured_content(world):
     document = {"document": "ПР НК В.1"}
     assert result.structuredContent == {
         "sources": [
-            {"id": chunk_id(first), **document, "page": 40, "page_end": 42},
-            {"id": chunk_id(second), **document, "page": 5, "page_end": 5},
+            {"id": citation_id(first), **document, "page": 40, "page_end": 42},
+            {"id": citation_id(second), **document, "page": 5, "page_end": 5},
         ]
     }
 

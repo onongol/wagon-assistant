@@ -4,7 +4,7 @@ from typing import Any
 from langchain_core.documents import Document
 from langchain_core.messages import BaseMessage, ToolMessage
 
-from app.indexing.chunk_ids import chunk_id
+from app.indexing.chunk_ids import citation_id
 from app.search.sources import Source, source_of
 
 SEARCH_TOOL = "search_docs"
@@ -22,7 +22,7 @@ class FoundSource(Source):
 
 
 def found_source_of(chunk: Document) -> FoundSource:
-    return FoundSource(id=chunk_id(chunk), **dict(source_of(chunk)))
+    return FoundSource(id=citation_id(chunk), **dict(source_of(chunk)))
 
 
 def structured_content(found: Sequence[FoundSource]) -> dict[str, Any]:

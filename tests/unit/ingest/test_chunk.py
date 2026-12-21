@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from docling_core.types.doc import DoclingDocument
 
-from app.indexing.chunk_ids import chunk_key
+from app.indexing.chunk_ids import make_chunk_id
 from app.ingest import chunk as chunk_module
 from app.ingest.chunk import chunk_document
 
@@ -92,7 +92,7 @@ def test_table_of_contents_is_skipped_and_positions_stay_sequential(split):
 
 def test_id_is_the_key_of_source_and_text_with_headings(split):
     [doc] = split(make_chunk("текст", [1], ["Осмотр"]))
-    assert doc.id == chunk_key("ПР НК В.1", "Осмотр\nтекст")
+    assert doc.id == make_chunk_id("ПР НК В.1", "Осмотр\nтекст")
 
 
 def test_id_does_not_depend_on_position(split):
@@ -110,9 +110,9 @@ def test_repeated_text_gets_its_repeat_number_and_first_keeps_plain_id(split):
         make_chunk("строка бланка", [4]),
     )
     assert [doc.id for doc in docs] == [
-        chunk_key("ПР НК В.1", "строка бланка"),
-        chunk_key("ПР НК В.1", "другое"),
-        chunk_key("ПР НК В.1", "строка бланка", 1),
-        chunk_key("ПР НК В.1", "строка бланка", 2),
+        make_chunk_id("ПР НК В.1", "строка бланка"),
+        make_chunk_id("ПР НК В.1", "другое"),
+        make_chunk_id("ПР НК В.1", "строка бланка", 1),
+        make_chunk_id("ПР НК В.1", "строка бланка", 2),
     ]
     assert len(set(doc.id for doc in docs)) == 4
