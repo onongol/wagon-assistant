@@ -4,9 +4,49 @@ from langchain_core.documents import Document
 from app.indexing.chunk_ids import (
     CITATION_LENGTH,
     STORED_ID,
+    chunks_hash,
     citation_id,
     make_chunk_id,
 )
+
+
+def _chunk(text: str, **metadata) -> Document:
+    return Document(
+        id=make_chunk_id("ПР НК В.1", text),
+        page_content=text,
+        metadata={"page": 1, "position": 0, **metadata},
+    )
+
+
+def test_chunks_hash_is_stable():
+    chunks = [_chunk("первый"), _chunk("второй", position=1)]
+    assert chunks_hash(chunks) == chunks_hash(list(chunks))
+
+
+def test_chunks_hash_ignores_metadata_key_order():
+    first = Document(
+        id=make_chunk_id("ПР НК В.1", "т"), page_content="т", metadata={"a": 1, "b": 2}
+    )
+    second = Document(id=first.id, page_content="т", metadata={"b": 2, "a": 1})
+    assert chunks_hash([first]) == chunks_hash([second])
+
+
+def test_chunks_hash_changes_with_order():
+    first, second = _chunk("первый"), _chunk("второй")
+    assert chunks_hash([first, second]) != chunks_hash([second, first])
+
+
+def test_chunks_hash_changes_with_text():
+    assert chunks_hash([_chunk("первый")]) != chunks_hash([_chunk("другой")])
+
+
+def test_chunks_hash_changes_when_only_the_page_moves():
+    assert chunks_hash([_chunk("первый")]) != chunks_hash([_chunk("первый", page=2)])
+
+
+def test_chunks_hash_requires_ids():
+    with pytest.raises(ValueError, match="no id"):
+        chunks_hash([Document(page_content="текст")])
 
 
 def test_chunk_id_is_a_stored_id():
