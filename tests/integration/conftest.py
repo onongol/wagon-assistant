@@ -1,11 +1,15 @@
 import uuid
 
 import pytest
+from langchain_core.documents import Document
+from pgvector import HalfVector
+from pgvector.psycopg import register_vector
 from psycopg import sql
 
 from app.db.chunk_table import ChunkTable
 from app.db.config import DatabaseSettings, get_database_settings
 from app.db.connect import connect, prepare_database
+from app.indexing.chunk_fields import CONTENT, EMBEDDING, ID
 
 TEST_DB = "wagon_assistant_test_db"
 
@@ -44,3 +48,27 @@ def new_table(settings):
     with connect(settings) as conn:
         for table in tables:
             table.drop(conn)
+
+
+@pytest.fixture
+def fill_table(settings):
+    def fill(
+        table: ChunkTable, chunks: list[Document], vectors: list[list[float]]
+    ) -> None:
+        rows = [
+            {
+                ID: chunk.id,
+                CONTENT: chunk.page_content,
+                EMBEDDING: HalfVector(vector),
+                **chunk.metadata,
+            }
+            for chunk, vector in zip(chunks, vectors, strict=True)
+        ]
+        with connect(settings) as conn:
+            register_vector(conn)
+            table.drop(conn)
+            table.create(conn, dimensions=len(vectors[0]))
+            table.insert(conn, rows)
+            table.create_indexes(conn)
+
+    return fill

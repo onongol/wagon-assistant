@@ -10,8 +10,8 @@ from app.db.config import DatabaseSettings
 from app.db.connect import connect
 from app.db.index_store import IndexStore
 from app.indexing.chunk_ids import chunks_hash
+from app.indexing.embed import embed_batched
 
-BATCH_SIZE = 100
 PROBE_TEXT = "размерность"
 
 type Chunker = Callable[[str], list[Document]]
@@ -102,15 +102,8 @@ def _sync_source(
         logger.info("%s: unchanged", source)
         return False
 
-    vectors = _embed(embeddings, [chunk.page_content for chunk in chunks], source)
+    texts = [chunk.page_content for chunk in chunks]
+    vectors = embed_batched(embeddings, texts, label=source)
     store.replace(source, chunks, vectors, digest)
     logger.info("%s: %d chunks indexed", source, len(chunks))
     return True
-
-
-def _embed(embeddings: Embeddings, texts: list[str], source: str) -> list[list[float]]:
-    vectors: list[list[float]] = []
-    for start in range(0, len(texts), BATCH_SIZE):
-        vectors += embeddings.embed_documents(texts[start : start + BATCH_SIZE])
-        logger.info("%s: embedded %d/%d chunks", source, len(vectors), len(texts))
-    return vectors

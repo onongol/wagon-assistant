@@ -1,7 +1,6 @@
 import pytest
 from langchain_core.documents import Document
 
-from app.ingest.db_save import save_chunks
 from app.search.clause import search_by_clause
 
 pytestmark = pytest.mark.integration
@@ -19,10 +18,10 @@ CHUNKS = [
 
 
 @pytest.fixture
-def table(settings, new_table):
+def table(new_table, fill_table):
     table = new_table()
     chunks = [make_chunk(*chunk) for chunk in CHUNKS]
-    save_chunks(settings, table, chunks, [[1.0, 0.0]] * len(chunks))
+    fill_table(table, chunks, [[1.0, 0.0]] * len(chunks))
     return table
 
 
@@ -79,9 +78,9 @@ def test_found_chunk_keeps_text_and_citation_fields(conn, table):
     }
 
 
-def test_only_the_requested_model_is_searched(conn, settings, table, new_table):
+def test_only_the_requested_model_is_searched(conn, table, new_table, fill_table):
     other = new_table()
-    save_chunks(settings, other, [make_chunk(PR_NK, 1, 2, ["3.1"])], [[1.0, 0.0]])
+    fill_table(other, [make_chunk(PR_NK, 1, 2, ["3.1"])], [[1.0, 0.0]])
     assert ids(search_by_clause(conn, other, "3.1")) == [f"{PR_NK}:1"]
     assert f"{PR_NK}:1" not in ids(search_by_clause(conn, table, "3.1"))
 
