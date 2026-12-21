@@ -42,13 +42,18 @@ def sync_index(
     Unchanged sources are skipped, changed ones are replaced in one
     transaction each, and indexed sources missing from the list are deleted
     only after every listed source is indexed. Creating the tables calls
-    `embeddings.embed_query` once to learn the vector size.
+    `embeddings.embed_query` once to learn the vector size. With `full`, the
+    tables are recreated empty and every source is indexed again: search
+    sees a partial index until the run ends, and after a failure until the
+    next full run.
 
     Raises:
         IngestRunningError: Another ingest holds the lock.
         SchemaMismatchError: The stored tables differ from the schema.
-        ValueError: Repeated sources, or a source has no chunks.
+        ValueError: No sources, repeated sources, or a source has no chunks.
     """
+    if not sources:
+        raise ValueError("No sources to index")
     repeated = [source for source, n in Counter(sources).items() if n > 1]
     if repeated:
         raise ValueError(f"Repeated sources in the list: {repeated}")
@@ -58,9 +63,7 @@ def sync_index(
         conn.autocommit = True
         store = IndexStore(conn, embedding_model)
         store.lock()
-        if full:
-            store.reset()
-        store.prepare(lambda: len(embeddings.embed_query(PROBE_TEXT)))
+        store.prepare(lambda: len(embeddings.embed_query(PROBE_TEXT)), rebuild=full)
 
         indexed = store.indexed()
         for source in sources:

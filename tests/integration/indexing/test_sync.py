@@ -6,7 +6,7 @@ from psycopg import sql
 
 from app.db.chunk_table import ChunkTable, SchemaMismatchError
 from app.db.connect import connect
-from app.db.index_store import IndexStore, IngestRunningError
+from app.db.index_store import IngestRunningError
 from app.db.source_table import SourceTable
 from app.indexing.chunk_ids import make_chunk_id
 from app.indexing.sync import SyncReport, sync_index
@@ -19,14 +19,17 @@ class FakeEmbeddings:
         self.calls = 0
         self.fail_on = fail_on
 
-    def embed_query(self, text):
-        self.calls += 1
-        return [1.0, 0.0, 0.0]
-
-    def embed_documents(self, texts):
+    def _call(self):
         self.calls += 1
         if self.calls == self.fail_on:
             raise ConnectionError("model is down")
+
+    def embed_query(self, text):
+        self._call()
+        return [1.0, 0.0, 0.0]
+
+    def embed_documents(self, texts):
+        self._call()
         return [[float(len(text)), 1.0, 0.0] for text in texts]
 
 
@@ -68,7 +71,8 @@ def new_model(settings):
     with connect(settings) as conn:
         conn.autocommit = True
         for model in models:
-            IndexStore(conn, model).reset()
+            ChunkTable(model).drop(conn)
+            SourceTable(model).drop(conn)
 
 
 @pytest.fixture
@@ -227,6 +231,17 @@ def test_source_without_text_stops_before_deleting(settings, model, chunker):
     assert read_registry(settings, model).keys() == {"ПР НК В.1", "ЦВ-944"}
 
 
+def test_empty_list_raises_instead_of_deleting_everything(settings, model, chunker):
+    sync(settings, model, chunker)
+    before = read_rows(settings, model)
+
+    with pytest.raises(ValueError, match="No sources"):
+        sync(settings, model, chunker, sources=[])
+
+    assert read_rows(settings, model) == before
+    assert read_registry(settings, model).keys() == {"ПР НК В.1", "ЦВ-944"}
+
+
 def test_repeated_sources_raise_before_touching_the_database(settings, model, chunker):
     embeddings = FakeEmbeddings()
     with pytest.raises(ValueError, match="Repeated"):
@@ -274,6 +289,18 @@ def test_full_rebuilds_every_source(settings, model, chunker):
 
     assert report == SyncReport(added=2, embedded=3)
     assert embeddings.calls == 3
+
+
+def test_full_keeps_the_old_index_when_the_model_is_down(settings, model, chunker):
+    sync(settings, model, chunker)
+    before = read_rows(settings, model)
+    registry = read_registry(settings, model)
+
+    with pytest.raises(ConnectionError, match="model is down"):
+        sync(settings, model, chunker, FakeEmbeddings(fail_on=1), full=True)
+
+    assert read_rows(settings, model) == before
+    assert read_registry(settings, model) == registry
 
 
 def test_other_model_is_not_affected(settings, model, new_model, chunker):

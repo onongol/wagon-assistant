@@ -49,22 +49,20 @@ class IndexStore:
         if not fetch_flag(self._conn, TRY_LOCK, [name]):
             raise IngestRunningError("Another ingest into this index is running")
 
-    def reset(self) -> None:
-        with self._conn.transaction():
-            self._chunks.drop(self._conn)
-            self._sources.drop(self._conn)
-
-    def prepare(self, dimensions: Callable[[], int]) -> None:
+    def prepare(self, dimensions: Callable[[], int], *, rebuild: bool = False) -> None:
         """Create missing tables, then check the stored schema.
 
-        `dimensions` is called only when the tables are created.
+        With `rebuild`, the tables are dropped and created empty in the same
+        transaction. `dimensions` is called only when the tables are created,
+        before anything is dropped.
 
         Raises:
             SchemaMismatchError: Columns differ or the foreign key is missing.
         """
-        if not self._chunks.exists(self._conn):
+        if rebuild or not self._chunks.exists(self._conn):
             size = dimensions()
             with self._conn.transaction():
+                self._chunks.drop(self._conn)
                 self._sources.drop(self._conn)
                 self._sources.create(self._conn)
                 self._chunks.create(self._conn, dimensions=size)
