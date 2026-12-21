@@ -1,4 +1,3 @@
-import re
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
@@ -7,6 +6,8 @@ import psycopg
 from psycopg import sql
 from psycopg.rows import tuple_row
 
+from app.db.index_names import index_base
+from app.db.queries import fetch_flag
 from app.indexing.chunk_fields import (
     CLAUSES,
     CONTENT,
@@ -49,11 +50,6 @@ class SchemaMismatchError(Exception):
     pass
 
 
-def index_base(embedding_model: str) -> str:
-    model = re.sub(r"[^a-z0-9]+", "_", embedding_model.lower())
-    return f"docs__{model}"
-
-
 @dataclass(frozen=True)
 class ChunkTable:
     embedding_model: str
@@ -71,10 +67,9 @@ class ChunkTable:
         return f"{self._base}_bm25"
 
     def exists(self, conn: psycopg.Connection) -> bool:
-        row = conn.execute(
-            "SELECT to_regclass(%s) IS NOT NULL", [self.name.as_string(conn)]
-        ).fetchone()
-        return bool(row and row[0])
+        return fetch_flag(
+            conn, "SELECT to_regclass(%s) IS NOT NULL", [self.name.as_string(conn)]
+        )
 
     def check_columns(self, conn: psycopg.Connection) -> None:
         """Compare the stored columns with `COLUMNS`.

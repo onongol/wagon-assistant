@@ -5,7 +5,8 @@ import psycopg
 from psycopg import sql
 from psycopg.rows import tuple_row
 
-from app.db.chunk_table import index_base
+from app.db.index_names import index_base
+from app.db.queries import fetch_flag
 from app.indexing.chunk_fields import SOURCE
 
 CHUNKS_HASH = "chunks_hash"
@@ -48,10 +49,9 @@ class SourceTable:
         )
 
     def exists(self, conn: psycopg.Connection) -> bool:
-        row = conn.execute(
-            "SELECT to_regclass(%s) IS NOT NULL", [self.name.as_string(conn)]
-        ).fetchone()
-        return bool(row and row[0])
+        return fetch_flag(
+            conn, "SELECT to_regclass(%s) IS NOT NULL", [self.name.as_string(conn)]
+        )
 
     def drop(self, conn: psycopg.Connection) -> None:
         conn.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(self.name))
