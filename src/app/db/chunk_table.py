@@ -38,14 +38,18 @@ COLUMNS = {
 GENERATED = (STEMS,)
 
 
+def index_base(embedding_model: str) -> str:
+    model = re.sub(r"[^a-z0-9]+", "_", embedding_model.lower())
+    return f"docs__{model}"
+
+
 @dataclass(frozen=True)
 class ChunkTable:
     embedding_model: str
 
     @cached_property
     def _base(self) -> str:
-        model = re.sub(r"[^a-z0-9]+", "_", self.embedding_model.lower())
-        return f"docs__{model}"
+        return index_base(self.embedding_model)
 
     @cached_property
     def name(self) -> sql.Identifier:
