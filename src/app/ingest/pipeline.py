@@ -2,10 +2,11 @@ import logging
 from pathlib import Path
 
 from app.config import get_settings
+from app.db.chunk_table import ChunkTable
 from app.db.config import get_database_settings
 from app.db.connect import prepare_database
 from app.ingest.chunk import chunk_document
-from app.ingest.db_save import save_chunk
+from app.ingest.db_save import save_chunks
 from app.ingest.document import load_documents
 from app.ingest.furniture import mark_page_furniture
 from app.ingest.parse import parse_document
@@ -50,7 +51,7 @@ def main() -> None:
         vectors += embeddings.embed_documents(texts[start : start + BATCH_SIZE])
         logger.info("Embedded %d/%d chunks", len(vectors), len(texts))
 
-    save_chunk(db_settings, settings.embedding_model, chunks, vectors)
+    save_chunks(db_settings, ChunkTable(settings.embedding_model), chunks, vectors)
 
     logger.info("Indexed %d chunks", len(chunks))
 

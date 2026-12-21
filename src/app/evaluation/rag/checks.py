@@ -7,7 +7,7 @@ from app.agent import AgentResult
 from app.evaluation.questions import Question
 from app.evaluation.rag.text import REFUSAL, count_sentences, cyrillic_share
 from app.search.citations import CitedAnswer
-from app.search.sources import SEARCH_TOOL, found_sources
+from app.search.docs_tool import found_sources, search_messages
 
 MIN_CYRILLIC = 0.5
 
@@ -53,7 +53,7 @@ def check_answer(
     found = found_sources(searches).values()
 
     return Checks(
-        unsupported_citations=cited.unsupported,
+        unsupported_citations=list(cited.unsupported),
         searches=len(searches),
         found=bool(found),
         refused=bool(REFUSAL.search(cited.text)),
@@ -66,8 +66,4 @@ def check_answer(
 
 
 def search_results(result: AgentResult) -> list[ToolMessage]:
-    return [
-        m
-        for m in result.messages
-        if isinstance(m, ToolMessage) and m.name == SEARCH_TOOL
-    ]
+    return search_messages(result.messages)

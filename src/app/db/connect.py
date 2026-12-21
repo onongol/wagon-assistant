@@ -1,7 +1,4 @@
-import re
-
 import psycopg
-from psycopg import sql
 
 from app.db.config import DatabaseSettings
 
@@ -15,19 +12,6 @@ def connect(settings: DatabaseSettings) -> psycopg.Connection:
         dbname=settings.db,
         connect_timeout=5,
     )
-
-
-def _table(embedding_model: str) -> str:
-    model = re.sub(r"[^a-z0-9]+", "_", embedding_model.lower())
-    return f"docs__{model}"
-
-
-def table_name(embedding_model: str) -> sql.Identifier:
-    return sql.Identifier(_table(embedding_model))
-
-
-def bm25_index_name(embedding_model: str) -> str:
-    return f"{_table(embedding_model)}_bm25"
 
 
 def prepare_database(settings: DatabaseSettings) -> None:

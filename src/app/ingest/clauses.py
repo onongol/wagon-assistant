@@ -2,6 +2,8 @@ import re
 
 from langchain_core.documents import Document
 
+from app.indexing.chunk_fields import CLAUSES, SECTION
+
 CLAUSE = re.compile(r"^(?:- )?(\d+(?:\.\d+)+)\.?(?=\s)", re.MULTILINE)
 
 
@@ -14,12 +16,12 @@ def chunk_clauses(text: str, section: str, previous: Document | None) -> list[st
     clauses = CLAUSE.findall(text)
     continues = (
         previous is not None
-        and previous.metadata["section"] == section
-        and previous.metadata["clauses"]
+        and previous.metadata[SECTION] == section
+        and previous.metadata[CLAUSES]
         and not CLAUSE.match(text.lstrip())
     )
 
     if continues:
-        clauses.insert(0, previous.metadata["clauses"][-1])
+        clauses.insert(0, previous.metadata[CLAUSES][-1])
 
     return clauses
