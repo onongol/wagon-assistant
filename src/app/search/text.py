@@ -42,6 +42,8 @@ def search_by_text(
 
     Raises:
         psycopg.errors.UndefinedTable: Nothing is indexed for this model yet.
+        psycopg.errors.UndefinedColumn: The table was indexed before the stems
+            column existed; index the documents again.
     """
     search = QUERY.format(
         config=sql.Literal(TEXT_CONFIG),

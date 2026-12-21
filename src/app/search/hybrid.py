@@ -68,6 +68,8 @@ def hybrid_search(
 
     Raises:
         psycopg.errors.UndefinedTable: Nothing is indexed for this model yet.
+        psycopg.errors.UndefinedColumn: The table was indexed before the stems
+            column existed; index the documents again.
     """
     clause = find_clause_number(query)
     by_clause = (
