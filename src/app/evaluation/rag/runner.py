@@ -37,7 +37,7 @@ async def evaluate_one(
         row.answer, row.sources = cited.text, [s.label for s in cited.sources]
         row.checks = check_answer(question, cited, searches)
         row.violations = row.checks.violations()
-        if question.target is None:
+        if not row.checks.answerable:
             return row
         evaluation = await aevaluate_answer(judge, question.question, cited.text)
         row.relevance, row.explanation = evaluation.relevance, evaluation.explanation
@@ -53,7 +53,7 @@ async def answer_questions(
     questions: Sequence[Question | NoAnswerQuestion],
     time_limit: float,
 ) -> AsyncIterator[dict[str, Any]]:
-    """Ask and judge each question in its own thread; yield the rows one by one."""
+    """Evaluate each question in its own thread; yield the rows one by one."""
     for i, question in enumerate(questions):
         row = await evaluate_one(agent, judge, question, f"eval-{i}", time_limit)
         yield flat(row)
@@ -66,11 +66,12 @@ async def evaluate(
     path: Path,
     time_limit: float,
 ) -> list[dict[str, Any]]:
-    """Ask the agent on `model` every question and judge the answers.
+    """Ask the agent on `model` every question and check the answers.
 
-    Returns one row per question: the answer with citations, the judge's class
-    and explanation, the code checks, the violations they show and the error,
-    if any. Each row is written to the CSV at `path` as soon as it is ready.
+    Returns one row per question: the answer with citations, the code checks,
+    the violations they show and the error, if any. The judge's class and
+    explanation are filled only for questions the docs answer. Each row is
+    written to the CSV at `path` as soon as it is ready.
     """
     rows = []
     with csv_writer(path) as write:
