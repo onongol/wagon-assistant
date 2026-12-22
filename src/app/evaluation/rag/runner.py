@@ -7,7 +7,7 @@ from langchain_core.runnables import Runnable
 from langgraph.graph.state import CompiledStateGraph
 
 from app.agent import ask, open_agent
-from app.evaluation.questions import Question
+from app.evaluation.questions import NoAnswerQuestion, Question
 from app.evaluation.rag.checks import check_answer, search_results
 from app.evaluation.rag.report import Row, csv_writer, flat
 from app.monitoring.judge import Evaluation, aevaluate_answer
@@ -16,14 +16,13 @@ from app.monitoring.judge import Evaluation, aevaluate_answer
 async def evaluate_one(
     agent: CompiledStateGraph,
     judge: Runnable[str, Evaluation],
-    question: Question,
+    question: Question | NoAnswerQuestion,
     thread_id: str,
     time_limit: float,
 ) -> Row:
-    """Ask and judge one question; an error goes to the `error` column.
+    """Ask and check one question; judge it only if the docs have the answer.
 
-    The row keeps whatever finished before the error: the answer and checks
-    survive a failed judge call.
+    On an error the row keeps what was done before it.
     """
     row = Row(id=question.id, question=question.question, kind=question.kind)
 
@@ -38,6 +37,8 @@ async def evaluate_one(
         row.answer, row.sources = cited.text, [s.label for s in cited.sources]
         row.checks = check_answer(question, cited, searches)
         row.violations = row.checks.violations()
+        if question.target is None:
+            return row
         evaluation = await aevaluate_answer(judge, question.question, cited.text)
         row.relevance, row.explanation = evaluation.relevance, evaluation.explanation
     except Exception as error:
@@ -49,7 +50,7 @@ async def evaluate_one(
 async def answer_questions(
     agent: CompiledStateGraph,
     judge: Runnable[str, Evaluation],
-    questions: Sequence[Question],
+    questions: Sequence[Question | NoAnswerQuestion],
     time_limit: float,
 ) -> AsyncIterator[dict[str, Any]]:
     """Ask and judge each question in its own thread; yield the rows one by one."""
@@ -61,7 +62,7 @@ async def answer_questions(
 async def evaluate(
     model: BaseChatModel,
     judge: Runnable[str, Evaluation],
-    questions: Sequence[Question],
+    questions: Sequence[Question | NoAnswerQuestion],
     path: Path,
     time_limit: float,
 ) -> list[dict[str, Any]]:
