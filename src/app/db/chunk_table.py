@@ -1,11 +1,13 @@
-import re
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
 import psycopg
 from psycopg import sql
+from psycopg.rows import tuple_row
 
+from app.db.index_names import index_base
+from app.db.queries import fetch_flag
 from app.indexing.chunk_fields import (
     CLAUSES,
     CONTENT,
@@ -37,6 +39,16 @@ COLUMNS = {
 }
 GENERATED = (STEMS,)
 
+TABLE_COLUMNS = (
+    "SELECT column_name FROM information_schema.columns "
+    "WHERE table_schema = current_schema() AND table_name = %s"
+)
+DELETE_SOURCE = "DELETE FROM {table} WHERE {source} = %(source)s"
+
+
+class SchemaMismatchError(Exception):
+    pass
+
 
 @dataclass(frozen=True)
 class ChunkTable:
@@ -44,8 +56,7 @@ class ChunkTable:
 
     @cached_property
     def _base(self) -> str:
-        model = re.sub(r"[^a-z0-9]+", "_", self.embedding_model.lower())
-        return f"docs__{model}"
+        return index_base(self.embedding_model)
 
     @cached_property
     def name(self) -> sql.Identifier:
@@ -54,6 +65,36 @@ class ChunkTable:
     @cached_property
     def bm25_index(self) -> str:
         return f"{self._base}_bm25"
+
+    def exists(self, conn: psycopg.Connection) -> bool:
+        return fetch_flag(
+            conn, "SELECT to_regclass(%s) IS NOT NULL", [self.name.as_string(conn)]
+        )
+
+    def check_columns(self, conn: psycopg.Connection) -> None:
+        """Compare the stored columns with `COLUMNS`.
+
+        Raises:
+            SchemaMismatchError: A column is missing or not in `COLUMNS`.
+        """
+        with conn.cursor(row_factory=tuple_row) as cur:
+            cur.execute(TABLE_COLUMNS, [self._base])
+            stored = {column for (column,) in cur.fetchall()}
+        missing = sorted(COLUMNS.keys() - stored)
+        extra = sorted(stored - COLUMNS.keys())
+        if missing or extra:
+            raise SchemaMismatchError(
+                f"Table {self._base} differs from the schema "
+                f"(missing {missing}, extra {extra}): run `make reindex`"
+            )
+
+    def delete_source(self, conn: psycopg.Connection, source: str) -> None:
+        conn.execute(
+            sql.SQL(DELETE_SOURCE).format(
+                table=self.name, source=sql.Identifier(SOURCE)
+            ),
+            {"source": source},
+        )
 
     def drop(self, conn: psycopg.Connection) -> None:
         conn.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(self.name))
@@ -96,4 +137,7 @@ class ChunkTable:
         )
         conn.execute(
             sql.SQL("CREATE INDEX ON {} USING gin (clauses)").format(self.name)
+        )
+        conn.execute(
+            sql.SQL("CREATE INDEX ON {} ({})").format(self.name, sql.Identifier(SOURCE))
         )

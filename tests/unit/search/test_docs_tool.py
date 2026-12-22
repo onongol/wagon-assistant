@@ -3,7 +3,7 @@ from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_mcp_adapters.tools import MCPToolArtifact
 
-from app.indexing.chunk_ids import chunk_id, chunk_key
+from app.indexing.chunk_ids import citation_id, make_chunk_id
 from app.search.citation_patterns import IDS_GROUP, WRITTEN_GROUP, citation_pattern
 from app.search.docs_tool import (
     SEARCH_TOOL,
@@ -21,7 +21,7 @@ CV = Source(document="ЦВ-944", page=5, page_end=5)
 
 def make_chunk(source, text, page, page_end):
     return Document(
-        id=chunk_key(source, text),
+        id=make_chunk_id(source, text),
         page_content=text,
         metadata={"source": source, "page": page, "page_end": page_end},
     )
@@ -44,16 +44,16 @@ def test_found_source_of_chunk_is_headed_by_its_id_and_place(page_end, heading):
     chunk = make_chunk("ЦВ-944", "Осмотр", 5, page_end)
     found = found_source_of(chunk)
     assert found == FoundSource(
-        id=chunk_id(chunk), document="ЦВ-944", page=5, page_end=page_end
+        id=citation_id(chunk), document="ЦВ-944", page=5, page_end=page_end
     )
-    assert found.heading == f"[{chunk_id(chunk)}] {heading}"
+    assert found.heading == f"[{citation_id(chunk)}] {heading}"
 
 
 def test_id_in_heading_reads_back_as_a_cited_id():
     chunk = make_chunk("ЦВ-944", "Осмотр", 5, 6)
     match = citation_pattern(["ЦВ-944"]).search(found_source_of(chunk).heading)
     assert match is not None
-    assert match[IDS_GROUP] == chunk_id(chunk)
+    assert match[IDS_GROUP] == citation_id(chunk)
     assert match[WRITTEN_GROUP] is None
 
 

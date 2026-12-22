@@ -5,7 +5,6 @@ import pytest
 from langchain_core.documents import Document
 
 from app.db.chunk_table import ChunkTable
-from app.ingest.db_save import save_chunks
 from app.search.text import search_by_text
 
 pytestmark = pytest.mark.integration
@@ -20,10 +19,10 @@ TEXTS = {
 
 
 @pytest.fixture
-def table(settings, new_table):
+def table(new_table, fill_table):
     table = new_table()
     chunks = [make_chunk(chunk_id, text) for chunk_id, text in TEXTS.items()]
-    save_chunks(settings, table, chunks, [[1.0, 0.0]] * len(chunks))
+    fill_table(table, chunks, [[1.0, 0.0]] * len(chunks))
     return table
 
 
@@ -69,7 +68,7 @@ def test_match_is_the_share_of_query_stems_in_the_chunk(conn, table):
     ]
 
 
-def test_min_match_drops_chunks_before_the_limit(conn, settings, new_table):
+def test_min_match_drops_chunks_before_the_limit(conn, new_table, fill_table):
     table = new_table()
     texts = {
         "partial": "Ползун колеса. Ползун колеса. Ползун на поверхности колеса.",
@@ -80,7 +79,7 @@ def test_min_match_drops_chunks_before_the_limit(conn, settings, new_table):
         "brake3": "Тормоз исправен.",
     }
     chunks = [make_chunk(chunk_id, text) for chunk_id, text in texts.items()]
-    save_chunks(settings, table, chunks, [[1.0, 0.0]] * len(chunks))
+    fill_table(table, chunks, [[1.0, 0.0]] * len(chunks))
     query = "ползун колеса тормоз"
     assert ids(search_by_text(conn, table, query, limit=1)) == ["partial"]
     assert ids(search_by_text(conn, table, query, limit=1, min_match=0.9)) == ["full"]
@@ -100,9 +99,9 @@ def test_found_chunk_keeps_text_and_citation_fields(conn, table):
     }
 
 
-def test_only_the_requested_model_is_searched(conn, settings, table, new_table):
+def test_only_the_requested_model_is_searched(conn, table, new_table, fill_table):
     other = new_table()
-    save_chunks(settings, other, [make_chunk("other", "Автосцепка")], [[1.0, 0.0]])
+    fill_table(other, [make_chunk("other", "Автосцепка")], [[1.0, 0.0]])
     assert ids(search_by_text(conn, other, "автосцепка")) == ["other"]
     assert "other" not in ids(search_by_text(conn, table, "автосцепка"))
 
@@ -114,14 +113,14 @@ def test_missing_table_raises(conn):
 
 @pytest.mark.parametrize("source", ["Инструкция № 808", "инструкция", "808"])
 def test_source_keeps_only_documents_whose_name_contains_it(
-    conn, settings, new_table, source
+    conn, new_table, source, fill_table
 ):
     table = new_table()
     chunks = [
         make_chunk("pr", "Автосцепка осмотрена."),
         make_chunk("i808", "Автосцепка заменена.", "Инструкция № 808-2022 ПКБ ЦВ"),
     ]
-    save_chunks(settings, table, chunks, [[1.0, 0.0]] * len(chunks))
+    fill_table(table, chunks, [[1.0, 0.0]] * len(chunks))
     found = search_by_text(conn, table, "автосцепка", source=source)
     assert ids(found) == ["i808"]
 
@@ -131,7 +130,7 @@ def test_unknown_source_finds_nothing(conn, table):
 
 
 def test_source_finds_weaker_chunks_past_the_index_candidates(
-    conn, settings, new_table
+    conn, new_table, fill_table
 ):
     table = new_table()
     strong = [
@@ -143,6 +142,6 @@ def test_source_finds_weaker_chunks_past_the_index_candidates(
         for i in range(3)
     ]
     chunks = strong + weak
-    save_chunks(settings, table, chunks, [[1.0, 0.0]] * len(chunks))
+    fill_table(table, chunks, [[1.0, 0.0]] * len(chunks))
     found = search_by_text(conn, table, "автосцепка", limit=5, source="808")
     assert sorted(ids(found)) == ["weak-0", "weak-1", "weak-2"]

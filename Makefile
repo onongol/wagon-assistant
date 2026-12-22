@@ -1,4 +1,4 @@
-.PHONY: run chat db redis worker grafana up deploy down ingest eval-search eval-rag judge-missing
+.PHONY: run chat db redis worker grafana up deploy down ingest reindex eval-search eval-rag judge-missing
 
 run:
 	uv run uvicorn app.api.main:app --reload --reload-dir src
@@ -29,6 +29,9 @@ down:
 
 ingest:
 	uv run python -m app.ingest.pipeline
+
+reindex:
+	uv run python -m app.ingest.pipeline --full
 
 eval-search:
 	uv run python -m app.evaluation.search

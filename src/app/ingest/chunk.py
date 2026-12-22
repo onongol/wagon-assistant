@@ -19,7 +19,7 @@ from app.indexing.chunk_fields import (
     SECTION,
     SOURCE,
 )
-from app.indexing.chunk_ids import chunk_key
+from app.indexing.chunk_ids import make_chunk_id
 from app.ingest.clauses import chunk_clauses
 from app.ingest.tables import table_captions, with_caption
 
@@ -82,7 +82,7 @@ def chunk_document(doc: DoclingDocument, source: str) -> list[Document]:
 
         chunks.append(
             Document(
-                id=chunk_key(source, content, repeat),
+                id=make_chunk_id(source, content, repeat),
                 page_content=content,
                 metadata={
                     SOURCE: source,

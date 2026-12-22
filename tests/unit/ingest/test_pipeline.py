@@ -1,60 +1,54 @@
 from pathlib import Path
 
 import pytest
-from langchain_core.documents import Document
 
-from app.db.chunk_table import ChunkTable
 from app.db.config import DatabaseSettings
+from app.indexing.sync import SyncReport
 from app.ingest import pipeline
 from app.ingest.document import ListedDocument
 
 
 class FakeWorld:
     def __init__(self):
-        self.counts = {"A": 120, "B": 130}
-        self.parsed = []
-        self.marked = []
-        self.batches = []
-        self.saved = []
-        self.prepared = []
-        self.database_error = None
-        self.failing_batch = None
+        self.calls = []
+        self.synced = None
+        self.embeddings = object()
 
     def load_documents(self, manifest):
-        return [ListedDocument(file=Path(f"{s}.pdf"), source=s) for s in self.counts]
-
-    def prepare_database(self, settings):
-        if self.database_error:
-            raise self.database_error
-        self.prepared.append(settings)
-
-    def parse_document(self, file):
-        self.parsed.append(file.name)
-        return file.stem
-
-    def mark_page_furniture(self, document):
-        self.marked.append(document)
-
-    def chunk_document(self, document, source):
-        assert document == source
+        self.calls.append(("load_documents", manifest))
         return [
-            Document(id=f"{source}:{i}", page_content=f"{source} {i}")
-            for i in range(self.counts[source])
+            ListedDocument(file=Path("a.pdf"), source="ПР НК В.1"),
+            ListedDocument(file=Path("b.pdf"), source="ЦВ-944"),
         ]
 
-    def embed_documents(self, texts):
-        if len(self.batches) == self.failing_batch:
-            raise ConnectionError("model is down")
-        self.batches.append(len(texts))
-        return [vector_for(text) for text in texts]
+    def prepare_database(self, settings):
+        self.calls.append(("prepare_database", settings))
 
-    def save_chunks(self, *args):
-        self.saved.append(args)
+    def get_embeddings(self, settings):
+        return self.embeddings
 
+    def sync_index(
+        self, db_settings, embedding_model, sources, chunk, embeddings, *, full
+    ):
+        self.calls.append(("sync_index", db_settings))
+        self.synced = {
+            "embedding_model": embedding_model,
+            "sources": sources,
+            "chunk": chunk,
+            "embeddings": embeddings,
+            "full": full,
+        }
+        return SyncReport(added=2, embedded=3)
 
-def vector_for(text):
-    source, number = text.split()
-    return [float(ord(source)), float(number)]
+    def parse_document(self, file):
+        self.calls.append(("parse_document", file))
+        return {"file": file.name, "marked": False}
+
+    def mark_page_furniture(self, document):
+        document["marked"] = True
+
+    def chunk_document(self, document, source):
+        return [(document["file"], document["marked"], source)]
 
 
 @pytest.fixture
@@ -68,53 +62,49 @@ def world(monkeypatch, make_settings, db_settings):
     settings = make_settings()
     monkeypatch.setattr(pipeline, "get_settings", lambda: settings)
     monkeypatch.setattr(pipeline, "get_database_settings", lambda: db_settings)
-    monkeypatch.setattr(pipeline, "get_embeddings", lambda settings: world)
     for name in (
         "load_documents",
         "prepare_database",
+        "get_embeddings",
+        "sync_index",
         "parse_document",
         "mark_page_furniture",
         "chunk_document",
-        "save_chunks",
     ):
         monkeypatch.setattr(pipeline, name, getattr(world, name))
     return world
 
 
-def test_saves_all_chunks_with_their_own_vectors(world, db_settings):
-    pipeline.main()
-    assert world.prepared == [db_settings]
-    assert world.marked == ["A", "B"]
-    assert world.batches == [100, 100, 50]
-    [(saved_settings, table, chunks, vectors)] = world.saved
-    assert saved_settings is db_settings
-    assert table == ChunkTable("embedding-model")
-    assert [chunk.id for chunk in chunks] == [
-        f"{source}:{i}" for source, count in world.counts.items() for i in range(count)
+def test_syncs_the_manifest_sources_with_the_configured_model(world, db_settings):
+    pipeline.main([])
+
+    assert world.calls == [
+        ("load_documents", pipeline.MANIFEST),
+        ("prepare_database", db_settings),
+        ("sync_index", db_settings),
     ]
-    assert vectors == [vector_for(chunk.page_content) for chunk in chunks]
+    assert world.synced["embedding_model"] == "embedding-model"
+    assert world.synced["sources"] == ["ПР НК В.1", "ЦВ-944"]
+    assert world.synced["embeddings"] is world.embeddings
+    assert world.synced["full"] is False
 
 
-def test_document_without_text_stops_before_saving(world):
-    world.counts["B"] = 0
-    with pytest.raises(ValueError, match=r"B\.pdf"):
-        pipeline.main()
-    assert world.batches == []
-    assert world.saved == []
+def test_full_flag_reaches_sync(world):
+    pipeline.main(["--full"])
+    assert world.synced["full"] is True
 
 
-@pytest.mark.parametrize("failing_batch", [0, 2])
-def test_model_failure_stops_before_saving(world, failing_batch):
-    world.failing_batch = failing_batch
-    with pytest.raises(ConnectionError, match="model is down"):
-        pipeline.main()
-    assert len(world.batches) == failing_batch
-    assert world.saved == []
+def test_chunker_parses_the_listed_file_of_the_source(world):
+    pipeline.main([])
+    world.calls.clear()
+
+    chunks = world.synced["chunk"]("ЦВ-944")
+
+    assert world.calls == [("parse_document", Path("b.pdf"))]
+    assert chunks == [("b.pdf", True, "ЦВ-944")]
 
 
-def test_database_failure_stops_before_reading_pdfs(world):
-    world.database_error = ConnectionError("database is down")
-    with pytest.raises(ConnectionError, match="database is down"):
-        pipeline.main()
-    assert world.parsed == []
-    assert world.saved == []
+def test_unknown_argument_stops_before_loading(world):
+    with pytest.raises(SystemExit):
+        pipeline.main(["--fulll"])
+    assert world.calls == []

@@ -1,12 +1,13 @@
 import re
 from collections.abc import Iterable
 
-from app.indexing.chunk_ids import CITATION_ID
+from app.indexing.chunk_ids import CITATION_ID_PATTERN
 
 IDS_GROUP = "ids"
 WRITTEN_GROUP = "written"
 SEPARATOR = r"\s*[,;]\s*"
-CITED_IDS = rf"\[\s*(?P<{IDS_GROUP}>{CITATION_ID}(?:{SEPARATOR}{CITATION_ID})*)\s*\]"
+ID_LIST = rf"{CITATION_ID_PATTERN}(?:{SEPARATOR}{CITATION_ID_PATTERN})*"
+CITED_IDS = rf"\[\s*(?P<{IDS_GROUP}>{ID_LIST})\s*\]"
 PAGE_OR_CLAUSE = r"\b(?:стр\.?|с\.|п\.|пункт\w*)\s*\d"
 ID_SEPARATOR = re.compile(SEPARATOR)
 
