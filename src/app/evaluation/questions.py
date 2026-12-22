@@ -2,6 +2,7 @@ import json
 import random
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from app.search.sources import Source
 
@@ -26,18 +27,26 @@ class Question:
         return Source(document=self.source, page=self.page, page_end=self.page_end)
 
 
+def _read_records(path: Path) -> list[dict[str, Any]]:
+    with path.open(encoding="utf-8") as file:
+        return [json.loads(line) for line in file]
+
+
 def load_questions(path: Path) -> list[Question]:
     """Return the questions that have reference pages, each with a `kind`.
 
     Questions without a kind are `human` if a person wrote them, else `easy`.
     """
-    with path.open(encoding="utf-8") as file:
-        records = [json.loads(line) for line in file]
-    records = [r for r in records if r.get("kind") not in NO_PAGES]
+    records = [r for r in _read_records(path) if r.get("kind") not in NO_PAGES]
     for r in records:
         r.setdefault("kind", "human" if r["model"] == "human" else "easy")
 
     return [Question(**r) for r in records]
+
+
+def load_no_answer_questions(path: Path) -> list[str]:
+    """Return the questions the docs do not answer, off-topic ones included."""
+    return [r["question"] for r in _read_records(path) if r.get("kind") in NO_PAGES]
 
 
 def pick(questions: list[Question], limit: int | None) -> list[Question]:

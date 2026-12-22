@@ -37,10 +37,11 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.pytest]
 testpaths = ["tests"]
-addopts = ["--import-mode=importlib", "-m", "not smoke and not integration"]
+addopts = ["--import-mode=importlib", "-m", "not smoke and not integration and not eval"]
 markers = [
     "smoke: live calls to the model provider",
     "integration: needs the running database",
+    "eval: quality thresholds; needs the indexed docs and the model provider",
 ]
 
 [dependency-groups]
