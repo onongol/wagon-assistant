@@ -1,10 +1,9 @@
 import re
 
+from app.agent.prompt import NO_ANSWER_REPLY
 from app.search.citations import UNSUPPORTED
 
-REFUSAL = re.compile(
-    r"не найден|не нашл|не знаю|нет (?:информации|данных|сведений)", re.IGNORECASE
-)
+REFUSAL = re.compile(re.escape(NO_ANSWER_REPLY.rstrip(".")), re.IGNORECASE)
 SENTENCE_BREAK = re.compile(r"(?<=[.!?…])\s+|\n+")
 BRACKETS = re.compile(r"\[[^\[\]]*\]")
 

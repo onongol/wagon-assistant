@@ -4,7 +4,7 @@ from dataclasses import dataclass, fields
 from langchain_core.messages import BaseMessage, ToolMessage
 
 from app.agent import AgentResult
-from app.evaluation.questions import Question
+from app.evaluation.questions import NoAnswerQuestion, Question
 from app.evaluation.rag.text import REFUSAL, count_sentences, cyrillic_share
 from app.search.citations import CitedAnswer
 from app.search.docs_tool import found_sources, search_messages
@@ -19,10 +19,12 @@ class Violations:
     no_chunks: bool
     refused_found: bool
     unsupported: bool
+    answered_no_answer: bool
 
 
 @dataclass(frozen=True)
 class Checks:
+    answerable: bool
     unsupported_citations: list[str]
     searches: int
     found: bool
@@ -40,6 +42,7 @@ class Checks:
             no_chunks=not self.found and not self.refused,
             refused_found=self.retrieved_hit and self.refused,
             unsupported=bool(self.unsupported_citations),
+            answered_no_answer=not self.answerable and not self.refused,
         )
 
 
@@ -47,12 +50,15 @@ VIOLATIONS = tuple(f.name for f in fields(Violations))
 
 
 def check_answer(
-    question: Question, cited: CitedAnswer, searches: Sequence[BaseMessage]
+    question: Question | NoAnswerQuestion,
+    cited: CitedAnswer,
+    searches: Sequence[BaseMessage],
 ) -> Checks:
     target = question.target
     found = found_sources(searches).values()
 
     return Checks(
+        answerable=target is not None,
         unsupported_citations=list(cited.unsupported),
         searches=len(searches),
         found=bool(found),
@@ -60,8 +66,8 @@ def check_answer(
         russian=cyrillic_share(cited.text) >= MIN_CYRILLIC,
         sentences=count_sentences(cited.text),
         citations=len(cited.citations),
-        hit=any(target.overlaps(s) for s in cited.sources),
-        retrieved_hit=any(target.overlaps(s) for s in found),
+        hit=target is not None and any(target.overlaps(s) for s in cited.sources),
+        retrieved_hit=target is not None and any(target.overlaps(s) for s in found),
     )
 
 

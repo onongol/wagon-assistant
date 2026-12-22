@@ -46,7 +46,7 @@ async def answer_all(settings: Settings, questions: Sequence[str]) -> Answers:
 def test_answers_cite_only_what_search_found():
     settings = get_settings()
     with_pages = [q.question for q in pick(load_questions(QUESTIONS), SAMPLE)]
-    no_answer = load_no_answer_questions(QUESTIONS)
+    no_answer = [q.question for q in load_no_answer_questions(QUESTIONS)]
 
     answers = asyncio.run(answer_all(settings, [*with_pages, *no_answer]))
 
