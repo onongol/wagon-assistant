@@ -34,7 +34,7 @@ def sync_index(
     `full` recreates the tables first, so search sees a partial index until
     the run ends.
     """
-    _check_sources(sources)
+    check_sources(sources)
     dimensions = partial(_vector_size, embeddings)
     with open_store(db_settings, embedding_model, dimensions, rebuild=full) as store:
         indexed = store.indexed()
@@ -64,7 +64,7 @@ def sync_source(
         _sync_source(store, source, chunks, embeddings, stored_hash)
 
 
-def _check_sources(sources: Sequence[str]) -> None:
+def check_sources(sources: Sequence[str]) -> None:
     if not sources:
         raise ValueError("No sources to index")
     repeated = [source for source, n in Counter(sources).items() if n > 1]

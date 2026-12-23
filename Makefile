@@ -28,7 +28,7 @@ down:
 	docker compose down
 
 ingest:
-	uv run python -m app.ingest.pipeline
+	uv run python -m $(if $(DIRECT),app.ingest.pipeline,app.worker.ingest_all)
 
 reindex:
 	uv run python -m app.ingest.pipeline --full

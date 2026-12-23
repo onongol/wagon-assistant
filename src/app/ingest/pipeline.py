@@ -13,13 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Index the listed documents.")
-    parser.add_argument(
-        "--full",
-        action="store_true",
-        help="drop the index and rebuild it from scratch",
-    )
-    args = parser.parse_args(argv)
+    args = _parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
     settings = get_settings()
@@ -36,6 +30,16 @@ def main(argv: list[str] | None = None) -> None:
         full=args.full,
     )
     logger.info("%s", report)
+
+
+def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Index the listed documents.")
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="drop the index and rebuild it from scratch",
+    )
+    return parser.parse_args(argv)
 
 
 if __name__ == "__main__":
