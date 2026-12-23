@@ -18,7 +18,7 @@ PDF в репозиторий не входят: положите их в `data/
 
 ```bash
 make db       # база Postgres в Docker, порт 5433
-make redis    # очередь в Docker, порт 6379, пароль — REDIS_PASSWORD в .env
+make redis    # очередь в Docker, порт 6380, пароль — REDIS_PASSWORD в .env
 make worker   # воркер, в отдельном терминале
 make ingest   # ставит в очередь по задаче на документ
 ```
@@ -57,7 +57,7 @@ make chat
 Судья работает в отдельном процессе, воркере Celery. API сохраняет ответ, ставит задачу в очередь Redis и сразу отвечает пользователю. Если воркер остановлен, задачи ждут в Redis и выполнятся после его запуска.
 
 ```bash
-make redis    # очередь в Docker, порт 6379, пароль — REDIS_PASSWORD в .env
+make redis    # очередь в Docker, порт 6380, пароль — REDIS_PASSWORD в .env
 make worker   # воркер судьи и загрузки, в отдельном терминале
 make run      # API и веб-чат
 ```
