@@ -1,11 +1,12 @@
 import pytest
 from celery.exceptions import SoftTimeLimitExceeded
+from ollama import ResponseError
 
 from app.db.index_store import IngestRunningError
 from app.ingest import source as ingest_source_module
 from app.worker.tasks import ingest_document
 from app.worker.tasks.ingest import LOCK_WAIT
-from app.worker.tasks.retry import RETRY_ON
+from app.worker.tasks.retry import RETRY_ON, TemporaryModelError
 
 
 def test_ingests_the_given_source(monkeypatch):
@@ -36,6 +37,15 @@ def test_busy_lock_queues_the_task_again_without_spending_a_retry(monkeypatch):
     assert list(args) == ["ЦВ-944"]
     assert options["countdown"] == LOCK_WAIT
     assert options["retries"] == ingest_document.max_retries
+
+
+def test_overloaded_model_is_retried(monkeypatch):
+    def overloaded(source):
+        raise ResponseError("model is loading", 503)
+
+    monkeypatch.setattr(ingest_source_module, "ingest_source", overloaded)
+    with pytest.raises(TemporaryModelError, match="model is loading"):
+        ingest_document.__wrapped__("ЦВ-944")
 
 
 def test_retries_connection_errors():

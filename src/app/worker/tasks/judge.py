@@ -15,7 +15,7 @@ from app.tracing.config import get_langfuse_settings
 from app.tracing.judge_trace import JudgeTracer
 from app.worker.celery_app import celery_app
 from app.worker.task_names import JUDGE_TASK
-from app.worker.tasks.retry import BACKOFF, RETRY_ON
+from app.worker.tasks.retry import BACKOFF, RETRY_ON, temporary_model_errors
 
 
 @cache
@@ -57,12 +57,13 @@ def judge_answer(answer_id: str) -> None:
     judge = _judge()
     tracer = _tracer()
     try:
-        evaluation = evaluate_answer(
-            judge.runnable,
-            stored.question,
-            stored.answer,
-            tracer.config(answer_id, stored.thread_id),
-        )
+        with temporary_model_errors():
+            evaluation = evaluate_answer(
+                judge.runnable,
+                stored.question,
+                stored.answer,
+                tracer.config(answer_id, stored.thread_id),
+            )
         save_relevance(
             _db_settings(),
             answer_uuid,

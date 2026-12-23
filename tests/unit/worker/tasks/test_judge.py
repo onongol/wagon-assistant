@@ -4,11 +4,13 @@ import httpx
 import psycopg
 import pytest
 from celery.exceptions import SoftTimeLimitExceeded
+from ollama import ResponseError
 
 from app.monitoring.db.load import StoredAnswer
 from app.monitoring.judge import Evaluation
 from app.monitoring.judge_model import Judge
 from app.worker.tasks import judge as judge_task
+from app.worker.tasks.retry import TemporaryModelError
 
 ANSWER_ID = str(uuid.uuid4())
 EVALUATION = Evaluation(explanation="Отвечает на вопрос.", relevance="RELEVANT")
@@ -111,6 +113,17 @@ def test_judge_failure_saves_nothing_but_flushes(calls, tracer, monkeypatch):
     assert tracer.flushed
 
 
+def test_overloaded_model_is_retried(calls, tracer, monkeypatch):
+    def overloaded(*args):
+        raise ResponseError("model is loading", 503)
+
+    monkeypatch.setattr(judge_task, "evaluate_answer", overloaded)
+    with pytest.raises(TemporaryModelError, match="model is loading"):
+        run()
+    assert calls["saved"] == []
+    assert tracer.flushed
+
+
 def test_soft_time_limit_saves_nothing_but_flushes(calls, tracer, monkeypatch):
     def hung_model(*args):
         raise SoftTimeLimitExceeded()
@@ -135,6 +148,7 @@ def test_retries_connection_errors_for_about_half_an_hour():
         httpx.ConnectError,
         httpx.TimeoutException,
         psycopg.OperationalError,
+        TemporaryModelError,
     }
     assert (task.retry_backoff, task.retry_backoff_max, task.max_retries) == (
         60,
