@@ -13,7 +13,7 @@ redis:
 	docker compose up -d --wait redis
 
 worker:
-	uv run celery -A app.worker.celery_app worker --loglevel=info --concurrency=$${WORKER_CONCURRENCY:-1}
+	uv run celery -A app.worker.celery_app worker --queues=celery,ingest --loglevel=info --concurrency=$${WORKER_CONCURRENCY:-1}
 
 grafana:
 	docker compose up -d --build --wait grafana

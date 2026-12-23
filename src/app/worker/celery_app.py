@@ -1,6 +1,9 @@
 from celery import Celery
 
 from app.worker.config import get_redis_settings
+from app.worker.task_names import INGEST_TASK
+
+INGEST_QUEUE = "ingest"
 
 
 class WorkerCelery(Celery):
@@ -10,6 +13,7 @@ class WorkerCelery(Celery):
 
 celery_app = WorkerCelery("wagon_assistant", include=["app.worker.tasks"])
 celery_app.conf.update(
+    task_routes={INGEST_TASK: {"queue": INGEST_QUEUE}},
     task_acks_late=True,
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,
