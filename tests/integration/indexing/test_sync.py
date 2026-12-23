@@ -10,7 +10,7 @@ from app.db.index_store import IngestRunningError
 from app.db.source_table import SourceTable
 from app.indexing.chunk_ids import make_chunk_id
 from app.indexing.report import SyncReport
-from app.indexing.sync import sync_index
+from app.indexing.sync import sync_index, sync_source
 
 pytestmark = pytest.mark.integration
 
@@ -100,6 +100,10 @@ def sync(settings, model, chunker, embeddings=None, sources=None, *, full=False)
         embeddings or FakeEmbeddings(),
         full=full,
     )
+
+
+def sync_one(settings, model, chunker, source, embeddings=None):
+    sync_source(settings, model, source, chunker, embeddings or FakeEmbeddings())
 
 
 def read_rows(settings, model):
@@ -313,3 +317,49 @@ def test_other_model_is_not_affected(settings, model, new_model, chunker):
     sync(settings, other, chunker, sources=["ЦВ-944"], full=True)
 
     assert read_rows(settings, model) == before
+
+
+def test_one_source_is_added_to_an_empty_database(settings, model, chunker):
+    sync_one(settings, model, chunker, "ЦВ-944")
+
+    assert read_contents(settings, model) == [("ЦВ-944", "Автосцепка", 7)]
+    assert read_registry(settings, model).keys() == {"ЦВ-944"}
+
+
+def test_one_changed_source_is_replaced_and_others_are_kept(settings, model, chunker):
+    sync(settings, model, chunker)
+    chunker.docs = {"ЦВ-944": [("Поглощающий аппарат", 9)]}
+
+    sync_one(settings, model, chunker, "ЦВ-944")
+
+    assert read_contents(settings, model) == [
+        ("ПР НК В.1", "Осмотр колёсных пар", 3),
+        ("ПР НК В.1", "Обточка", 5),
+        ("ЦВ-944", "Поглощающий аппарат", 9),
+    ]
+    assert read_registry(settings, model).keys() == {"ПР НК В.1", "ЦВ-944"}
+
+
+def test_one_source_queued_twice_is_skipped_without_the_model(settings, model, chunker):
+    sync_one(settings, model, chunker, "ЦВ-944")
+    before = read_rows(settings, model)
+
+    embeddings = FakeEmbeddings()
+    sync_one(settings, model, chunker, "ЦВ-944", embeddings)
+
+    assert embeddings.calls == 0
+    assert read_rows(settings, model) == before
+
+
+def test_one_source_is_read_only_under_the_lock(settings, model, chunker):
+    read = []
+
+    def chunk(source):
+        with pytest.raises(IngestRunningError):
+            sync(settings, model, chunker)
+        read.append(source)
+        return chunker(source)
+
+    sync_one(settings, model, chunk, "ЦВ-944")
+
+    assert read == ["ЦВ-944"]

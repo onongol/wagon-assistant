@@ -49,6 +49,21 @@ def sync_index(
     return SyncReport.from_results(results, deleted=len(unlisted))
 
 
+def sync_source(
+    db_settings: DatabaseSettings,
+    embedding_model: str,
+    source: str,
+    chunk: Chunker,
+    embeddings: Embeddings,
+) -> None:
+    """Index one source and leave the others as they are."""
+    dimensions = partial(_vector_size, embeddings)
+    with open_store(db_settings, embedding_model, dimensions) as store:
+        stored_hash = store.indexed().get(source)
+        chunks = _chunk_source(chunk, source)
+        _sync_source(store, source, chunks, embeddings, stored_hash)
+
+
 def _check_sources(sources: Sequence[str]) -> None:
     if not sources:
         raise ValueError("No sources to index")
