@@ -8,7 +8,7 @@ from celery.exceptions import SoftTimeLimitExceeded
 from app.monitoring.db.load import StoredAnswer
 from app.monitoring.judge import Evaluation
 from app.monitoring.judge_model import Judge
-from app.worker import tasks
+from app.worker.tasks import judge as judge_task
 
 ANSWER_ID = str(uuid.uuid4())
 EVALUATION = Evaluation(explanation="Отвечает на вопрос.", relevance="RELEVANT")
@@ -44,7 +44,7 @@ class FakeTracer:
 @pytest.fixture
 def tracer(monkeypatch):
     fake = FakeTracer()
-    monkeypatch.setattr(tasks, "_tracer", lambda: fake)
+    monkeypatch.setattr(judge_task, "_tracer", lambda: fake)
     return fake
 
 
@@ -56,18 +56,18 @@ def calls(monkeypatch, tracer):
         recorded["evaluated"].append((judge, question, text, config))
         return EVALUATION
 
-    monkeypatch.setattr(tasks, "_db_settings", lambda: "db")
-    monkeypatch.setattr(tasks, "_judge", lambda: Judge("judge", "ollama:judge"))
-    monkeypatch.setattr(tasks, "load_answer", lambda s, i: recorded["answer"])
-    monkeypatch.setattr(tasks, "evaluate_answer", fake_evaluate)
+    monkeypatch.setattr(judge_task, "_db_settings", lambda: "db")
+    monkeypatch.setattr(judge_task, "_judge", lambda: Judge("judge", "ollama:judge"))
+    monkeypatch.setattr(judge_task, "load_answer", lambda s, i: recorded["answer"])
+    monkeypatch.setattr(judge_task, "evaluate_answer", fake_evaluate)
     monkeypatch.setattr(
-        tasks, "save_relevance", lambda *args: recorded["saved"].append(args)
+        judge_task, "save_relevance", lambda *args: recorded["saved"].append(args)
     )
     return recorded
 
 
 def run():
-    tasks.judge_answer.run(ANSWER_ID)
+    judge_task.judge_answer.run(ANSWER_ID)
 
 
 def test_judges_in_its_own_trace_and_saves(calls, tracer):
@@ -104,7 +104,7 @@ def test_judge_failure_saves_nothing_but_flushes(calls, tracer, monkeypatch):
     def model_down(*args):
         raise ConnectionError("Failed to connect to Ollama")
 
-    monkeypatch.setattr(tasks, "evaluate_answer", model_down)
+    monkeypatch.setattr(judge_task, "evaluate_answer", model_down)
     with pytest.raises(ConnectionError):
         run()
     assert (calls["saved"], tracer.scores) == ([], [])
@@ -115,7 +115,7 @@ def test_soft_time_limit_saves_nothing_but_flushes(calls, tracer, monkeypatch):
     def hung_model(*args):
         raise SoftTimeLimitExceeded()
 
-    monkeypatch.setattr(tasks, "evaluate_answer", hung_model)
+    monkeypatch.setattr(judge_task, "evaluate_answer", hung_model)
     with pytest.raises(SoftTimeLimitExceeded):
         run()
     assert (calls["saved"], tracer.scores) == ([], [])
@@ -123,13 +123,13 @@ def test_soft_time_limit_saves_nothing_but_flushes(calls, tracer, monkeypatch):
 
 
 def test_soft_time_limit_comes_before_the_hard_one():
-    task = tasks.judge_answer
+    task = judge_task.judge_answer
     assert (task.soft_time_limit, task.time_limit) == (300, 330)
     assert not issubclass(SoftTimeLimitExceeded, task.autoretry_for)
 
 
 def test_retries_connection_errors_for_about_half_an_hour():
-    task = tasks.judge_answer
+    task = judge_task.judge_answer
     assert set(task.autoretry_for) == {
         ConnectionError,
         httpx.ConnectError,

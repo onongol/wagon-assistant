@@ -1,8 +1,7 @@
 from uuid import UUID
 
 from app.worker.celery_app import celery_app
-
-JUDGE_TASK = "app.worker.tasks.judge_answer"
+from app.worker.task_names import JUDGE_TASK
 
 
 def enqueue_judge(answer_id: UUID) -> None:

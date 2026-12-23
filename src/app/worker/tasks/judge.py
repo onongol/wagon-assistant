@@ -1,8 +1,6 @@
 from functools import cache
 from uuid import UUID
 
-import httpx
-import psycopg
 from celery.signals import worker_init
 from pydantic import ValidationError
 
@@ -16,14 +14,8 @@ from app.monitoring.judge_model import Judge, build_judge
 from app.tracing.config import get_langfuse_settings
 from app.tracing.judge_trace import JudgeTracer
 from app.worker.celery_app import celery_app
-from app.worker.enqueue import JUDGE_TASK
-
-RETRY_ON = (
-    ConnectionError,
-    httpx.ConnectError,
-    httpx.TimeoutException,
-    psycopg.OperationalError,
-)
+from app.worker.task_names import JUDGE_TASK
+from app.worker.tasks.retry import BACKOFF, RETRY_ON
 
 
 @cache
@@ -52,10 +44,7 @@ def _tracer() -> JudgeTracer:
 @celery_app.task(
     name=JUDGE_TASK,
     autoretry_for=RETRY_ON,
-    retry_backoff=60,
-    retry_backoff_max=600,
-    retry_jitter=True,
-    max_retries=8,
+    **BACKOFF,
     soft_time_limit=300,
     time_limit=330,
 )
