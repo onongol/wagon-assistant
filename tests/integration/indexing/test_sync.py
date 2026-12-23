@@ -9,7 +9,8 @@ from app.db.connect import connect
 from app.db.index_store import IngestRunningError
 from app.db.source_table import SourceTable
 from app.indexing.chunk_ids import make_chunk_id
-from app.indexing.sync import SyncReport, sync_index
+from app.indexing.report import SyncReport
+from app.indexing.sync import sync_index
 
 pytestmark = pytest.mark.integration
 

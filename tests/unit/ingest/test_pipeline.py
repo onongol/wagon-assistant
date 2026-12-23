@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from app.db.config import DatabaseSettings
-from app.indexing.sync import SyncReport
+from app.indexing.report import SyncReport
 from app.ingest import pipeline
 from app.ingest.document import ListedDocument
 
