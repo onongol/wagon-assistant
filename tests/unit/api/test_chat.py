@@ -63,3 +63,21 @@ def test_empty_question_is_rejected(service):
 
     assert response.status_code == 422
     assert service.calls == []
+
+
+def test_longest_allowed_question_is_answered(service):
+    question = "а" * 4000
+
+    response = make_client(service).post(
+        "/chat", json={"question": question, "thread_id": "t-1"}
+    )
+
+    assert response.status_code == 200
+    assert service.calls == [(question, "t-1")]
+
+
+def test_too_long_question_is_rejected(service):
+    response = make_client(service).post("/chat", json={"question": "а" * 4001})
+
+    assert response.status_code == 422
+    assert service.calls == []
