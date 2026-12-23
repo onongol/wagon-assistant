@@ -16,6 +16,7 @@ celery_app.conf.update(
     task_routes={INGEST_TASK: {"queue": INGEST_QUEUE}},
     task_acks_late=True,
     task_reject_on_worker_lost=True,
+    task_retry_on_worker_lost=True,
     worker_prefetch_multiplier=1,
     task_ignore_result=True,
     broker_connection_retry_on_startup=True,
