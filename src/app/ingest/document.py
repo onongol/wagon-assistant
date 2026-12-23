@@ -2,6 +2,8 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+MANIFEST = Path("data/docs/documents.jsonl")
+
 
 class ListedDocument(BaseModel):
     file: Path
