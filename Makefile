@@ -13,7 +13,7 @@ redis:
 	docker compose up -d --wait redis
 
 worker:
-	uv run celery -A app.worker.celery_app worker --loglevel=info --concurrency=$${WORKER_CONCURRENCY:-1}
+	uv run celery -A app.worker.celery_app worker --queues=celery,ingest --loglevel=info --concurrency=$${WORKER_CONCURRENCY:-1}
 
 grafana:
 	docker compose up -d --build --wait grafana
@@ -28,7 +28,7 @@ down:
 	docker compose down
 
 ingest:
-	uv run python -m app.ingest.pipeline
+	uv run python -m $(if $(DIRECT),app.ingest.pipeline,app.worker.ingest_all)
 
 reindex:
 	uv run python -m app.ingest.pipeline --full
