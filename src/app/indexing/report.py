@@ -35,3 +35,10 @@ class SyncReport:
             skipped=counts[SourceStatus.SKIPPED],
             embedded=sum(result.embedded for result in results),
         )
+
+    def __str__(self) -> str:
+        return (
+            f"Added {self.added}, updated {self.updated}, "
+            f"deleted {self.deleted}, skipped {self.skipped}; "
+            f"embedded {self.embedded} chunks"
+        )

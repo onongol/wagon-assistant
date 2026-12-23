@@ -28,21 +28,14 @@ def main(argv: list[str] | None = None) -> None:
 
     prepare_database(db_settings)
     report = sync_index(
-        db_settings,
-        settings.embedding_model,
-        [doc.source for doc in docs],
-        build_chunker(docs),
-        get_embeddings(settings),
+        db_settings=db_settings,
+        embedding_model=settings.embedding_model,
+        sources=[doc.source for doc in docs],
+        chunk=build_chunker(docs),
+        embeddings=get_embeddings(settings),
         full=args.full,
     )
-    logger.info(
-        "Added %d, updated %d, deleted %d, skipped %d; embedded %d chunks",
-        report.added,
-        report.updated,
-        report.deleted,
-        report.skipped,
-        report.embedded,
-    )
+    logger.info("%s", report)
 
 
 if __name__ == "__main__":

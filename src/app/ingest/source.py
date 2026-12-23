@@ -17,9 +17,9 @@ def ingest_source(source: str) -> None:
 
     prepare_database(db_settings)
     sync_source(
-        db_settings,
-        settings.embedding_model,
-        source,
-        build_chunker(docs),
-        get_embeddings(settings),
+        db_settings=db_settings,
+        embedding_model=settings.embedding_model,
+        source=source,
+        chunk=build_chunker(docs),
+        embeddings=get_embeddings(settings),
     )
