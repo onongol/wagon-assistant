@@ -1,14 +1,11 @@
 from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings
+
+from app.settings_sources import settings_config
 
 
 class DatabaseSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="POSTGRES_",
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
+    model_config = settings_config("POSTGRES_")
 
     host: str = "localhost"
     port: int = Field(default=5433, ge=1, le=65535)

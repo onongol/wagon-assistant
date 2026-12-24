@@ -1,15 +1,11 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings
 
 from app.config import Provider
+from app.settings_sources import settings_config
 
 
 class JudgeSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="JUDGE_",
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
+    model_config = settings_config("JUDGE_")
 
     provider: Provider
     model: str

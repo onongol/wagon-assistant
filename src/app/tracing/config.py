@@ -1,14 +1,11 @@
 from pydantic import SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings
+
+from app.settings_sources import settings_config
 
 
 class LangfuseSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="LANGFUSE_",
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
+    model_config = settings_config("LANGFUSE_")
 
     public_key: str | None = None
     secret_key: SecretStr | None = None

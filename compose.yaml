@@ -1,12 +1,39 @@
+# Compose does not check secrets for empty values, and Redis with an empty password
+# is open to everyone, so stop here.
+x-required:
+  - ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  - ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+  - ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+
 x-app: &app
   build: .
-  env_file: .env
   environment:
+    # Names without a value are taken from .env; list every new setting here.
+    LLM_PROVIDER:
+    LLM_MODEL:
+    LLM_TIMEOUT:
+    AGENT_TIMEOUT:
+    EMBEDDING_MODEL:
+    GEMINI_EMBEDDING_DIMENSIONS:
+    OLLAMA_NUM_CTX:
+    SEARCH_MAX_DISTANCE_DOCS:
+    LANGFUSE_BASE_URL:
+    JUDGE_PROVIDER:
+    JUDGE_MODEL:
     POSTGRES_HOST: db
     POSTGRES_PORT: 5432
+    POSTGRES_USER: ${POSTGRES_USER:-wagon_assistant}
+    POSTGRES_DB: ${POSTGRES_DB:-wagon_assistant_db}
     REDIS_HOST: redis
     REDIS_PORT: 6379
+    REDIS_DB:
     OLLAMA_BASE_URL: ${OLLAMA_DOCKER_URL:-http://host.docker.internal:11434}
+  secrets:
+    - postgres_password
+    - redis_password
+    - google_api_key
+    - langfuse_public_key
+    - langfuse_secret_key
   extra_hosts:
     - "host.docker.internal:host-gateway"
   depends_on:
@@ -21,7 +48,9 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-wagon_assistant}
       POSTGRES_DB: ${POSTGRES_DB:-wagon_assistant_db}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
@@ -34,21 +63,21 @@ services:
   redis:
     image: redis:8-alpine
     command:
-      - redis-server
-      - --appendonly
-      - "yes"
-      - --appendfsync
-      - everysec
-      - --requirepass
-      - ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
-    environment:
-      REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      - sh
+      - -c
+      - >-
+        exec docker-entrypoint.sh redis-server
+        --appendonly yes
+        --appendfsync everysec
+        --requirepass "$$(cat /run/secrets/redis_password)"
+    secrets:
+      - redis_password
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$(cat /run/secrets/redis_password)" redis-cli ping | grep -q PONG']
       interval: 2s
       retries: 30
 
@@ -76,10 +105,12 @@ services:
   grafana:
     image: grafana/grafana:12.3.0
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
       POSTGRES_USER: ${POSTGRES_USER:-wagon_assistant}
       POSTGRES_DB: ${POSTGRES_DB:-wagon_assistant_db}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    secrets:
+      - grafana_admin_password
+      - postgres_password
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     volumes:
@@ -89,6 +120,20 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+secrets:
+  postgres_password:
+    environment: POSTGRES_PASSWORD
+  redis_password:
+    environment: REDIS_PASSWORD
+  google_api_key:
+    environment: GOOGLE_API_KEY
+  langfuse_public_key:
+    environment: LANGFUSE_PUBLIC_KEY
+  langfuse_secret_key:
+    environment: LANGFUSE_SECRET_KEY
+  grafana_admin_password:
+    environment: GRAFANA_ADMIN_PASSWORD
 
 volumes:
   wagon_assistant_data:

@@ -1,7 +1,9 @@
 from typing import Literal
 
 from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings
+
+from app.settings_sources import settings_config
 
 type Provider = Literal["ollama", "gemini"]
 
@@ -11,9 +13,7 @@ def model_name(provider: Provider, model: str) -> str:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
-    )
+    model_config = settings_config()
 
     llm_provider: Provider = "ollama"
     llm_model: str
