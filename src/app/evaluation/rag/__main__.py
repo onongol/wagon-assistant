@@ -26,7 +26,7 @@ def main() -> None:
     args = parser.parse_args()
 
     settings = get_settings()
-    judge = build_judge(settings, get_judge_settings())
+    judge = build_judge(get_judge_settings())
     no_answer = [q for q in load_no_answer_questions(QUESTIONS) if q.kind == NO_ANSWER]
     questions = [*no_answer, *pick(load_questions(QUESTIONS), args.limit)]
 

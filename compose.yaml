@@ -4,6 +4,11 @@ x-required:
   - ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
   - ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
   - ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+  # These may be empty, but a container does not start if its secret is not set at all.
+  - ${GOOGLE_API_KEY?add GOOGLE_API_KEY= to .env, it may be empty}
+  - ${JUDGE_GOOGLE_API_KEY?add JUDGE_GOOGLE_API_KEY= to .env, it may be empty}
+  - ${LANGFUSE_PUBLIC_KEY?add LANGFUSE_PUBLIC_KEY= to .env, it may be empty}
+  - ${LANGFUSE_SECRET_KEY?add LANGFUSE_SECRET_KEY= to .env, it may be empty}
 
 x-app: &app
   build: .
@@ -20,6 +25,9 @@ x-app: &app
     LANGFUSE_BASE_URL:
     JUDGE_PROVIDER:
     JUDGE_MODEL:
+    JUDGE_TIMEOUT:
+    JUDGE_OLLAMA_NUM_CTX:
+    JUDGE_OLLAMA_THINKING:
     POSTGRES_HOST: db
     POSTGRES_PORT: 5432
     POSTGRES_USER: ${POSTGRES_USER:-wagon_assistant}
@@ -28,10 +36,12 @@ x-app: &app
     REDIS_PORT: 6379
     REDIS_DB:
     OLLAMA_BASE_URL: ${OLLAMA_DOCKER_URL:-http://host.docker.internal:11434}
+    JUDGE_OLLAMA_BASE_URL: ${JUDGE_OLLAMA_DOCKER_URL:-http://host.docker.internal:11434}
   secrets:
     - postgres_password
     - redis_password
     - google_api_key
+    - judge_google_api_key
     - langfuse_public_key
     - langfuse_secret_key
   extra_hosts:
@@ -128,6 +138,8 @@ secrets:
     environment: REDIS_PASSWORD
   google_api_key:
     environment: GOOGLE_API_KEY
+  judge_google_api_key:
+    environment: JUDGE_GOOGLE_API_KEY
   langfuse_public_key:
     environment: LANGFUSE_PUBLIC_KEY
   langfuse_secret_key:
