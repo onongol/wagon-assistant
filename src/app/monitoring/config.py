@@ -1,3 +1,4 @@
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings
 
 from app.config import Provider
@@ -5,10 +6,17 @@ from app.settings_sources import settings_config
 
 
 class JudgeSettings(BaseSettings):
-    model_config = settings_config("JUDGE_")
+    model_config = settings_config()
 
-    provider: Provider
-    model: str
+    judge_provider: Provider = "ollama"
+    judge_model: str
+    judge_timeout: float = Field(default=180.0, gt=0)
+    judge_thinking: bool = False
+
+    judge_google_api_key: SecretStr | None = None
+
+    judge_ollama_base_url: str = "http://localhost:11434"
+    judge_ollama_num_ctx: int = Field(default=16384, gt=0)
 
 
 def get_judge_settings() -> JudgeSettings:

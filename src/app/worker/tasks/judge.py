@@ -4,7 +4,6 @@ from uuid import UUID
 from celery.signals import worker_init
 from pydantic import ValidationError
 
-from app.config import get_settings
 from app.db.config import DatabaseSettings, get_database_settings
 from app.monitoring.config import get_judge_settings
 from app.monitoring.db.load import load_answer
@@ -25,7 +24,7 @@ def _db_settings() -> DatabaseSettings:
 
 @cache
 def _judge() -> Judge:
-    return build_judge(get_settings(), get_judge_settings())
+    return build_judge(get_judge_settings())
 
 
 @worker_init.connect

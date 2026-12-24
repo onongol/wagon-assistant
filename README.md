@@ -66,7 +66,7 @@ make run      # API и веб-чат
 
 `make up` поднимает в Docker всё сразу, вместе с Redis и воркером.
 
-- Модель судьи задаётся в `.env` отдельно от модели агента: `JUDGE_PROVIDER` (`ollama` или `gemini`) и `JUDGE_MODEL`. Без них воркер не запустится. Подключение к провайдеру (адрес Ollama, ключ Gemini, тайм-аут) общее с агентом.
+- Настройки судьи в `.env` полностью отдельные от настроек агента. Провайдер — `JUDGE_PROVIDER` (`ollama` по умолчанию или `gemini`), модель — `JUDGE_MODEL`, без неё воркер не запустится. Подключение: `JUDGE_TIMEOUT`, для Ollama — `JUDGE_OLLAMA_BASE_URL` (из контейнеров — `JUDGE_OLLAMA_DOCKER_URL`), `JUDGE_OLLAMA_NUM_CTX`, для Gemini — `JUDGE_GOOGLE_API_KEY` (обязателен). Настройки агента судья не берёт: если свои не заданы, действуют значения по умолчанию. Размышления модели перед оценкой включает `JUDGE_THINKING=true`, по умолчанию они выключены.
 - Сколько задач воркер выполняет одновременно, задаёт `WORKER_CONCURRENCY` (по умолчанию 1, для локальной Ollama больше не нужно). В Docker значение берётся из `.env`, для `make worker` — из окружения: `WORKER_CONCURRENCY=2 make worker`.
 - Если модель не ответила за все повторы или Redis был недоступен, ответ остаётся без оценки. `make judge-missing` ставит в очередь все такие ответы.
 
@@ -132,7 +132,7 @@ make eval-rag LIMIT=0    # только 5 без ответа
    APP_TAG=<git rev-parse --short=7 <коммит>>
    ```
 
-   Там же нужны `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`, `JUDGE_PROVIDER` и `JUDGE_MODEL`: воркер судьи, Redis и Grafana поднимаются вместе с API. Закройте файл от других пользователей: `chmod 600 .env`.
+   Там же нужны `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `GRAFANA_ADMIN_PASSWORD` и `JUDGE_MODEL`: воркер судьи, Redis и Grafana поднимаются вместе с API. Закройте файл от других пользователей: `chmod 600 .env`.
 
 3. Запустите:
 

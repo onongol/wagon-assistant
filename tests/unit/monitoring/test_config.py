@@ -8,21 +8,20 @@ def make_judge(**values):
     return JudgeSettings(_env_file=None, **values)
 
 
-@pytest.mark.parametrize(
-    "values", [{}, {"provider": "ollama"}, {"model": "judge"}], ids=str
-)
-def test_judge_needs_provider_and_model(values):
+def test_judge_needs_model():
     with pytest.raises(ValidationError):
-        make_judge(**values)
+        make_judge()
 
 
 def test_unknown_judge_provider_fails():
     with pytest.raises(ValidationError):
-        make_judge(provider="openai", model="gpt")
+        make_judge(judge_provider="openai", judge_model="gpt")
 
 
 def test_reads_judge_prefixed_env(monkeypatch):
     monkeypatch.setenv("JUDGE_PROVIDER", "gemini")
     monkeypatch.setenv("JUDGE_MODEL", "gemini-judge")
+    monkeypatch.setenv("JUDGE_GOOGLE_API_KEY", "judge-key")
     judge = make_judge()
-    assert (judge.provider, judge.model) == ("gemini", "gemini-judge")
+    assert (judge.judge_provider, judge.judge_model) == ("gemini", "gemini-judge")
+    assert judge.judge_google_api_key.get_secret_value() == "judge-key"
