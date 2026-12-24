@@ -4,6 +4,11 @@ x-required:
   - ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
   - ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
   - ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+  # These may be empty, but a container does not start if its secret is not set at all.
+  - ${GOOGLE_API_KEY?add GOOGLE_API_KEY= to .env, it may be empty}
+  - ${JUDGE_GOOGLE_API_KEY?add JUDGE_GOOGLE_API_KEY= to .env, it may be empty}
+  - ${LANGFUSE_PUBLIC_KEY?add LANGFUSE_PUBLIC_KEY= to .env, it may be empty}
+  - ${LANGFUSE_SECRET_KEY?add LANGFUSE_SECRET_KEY= to .env, it may be empty}
 
 x-app: &app
   build: .

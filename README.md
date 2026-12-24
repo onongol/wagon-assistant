@@ -132,7 +132,7 @@ make eval-rag LIMIT=0    # только 5 без ответа
    APP_TAG=<git rev-parse --short=7 <коммит>>
    ```
 
-   Там же нужны `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `GRAFANA_ADMIN_PASSWORD` и `JUDGE_MODEL`: воркер судьи, Redis и Grafana поднимаются вместе с API. Закройте файл от других пользователей: `chmod 600 .env`.
+   Там же нужны `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `GRAFANA_ADMIN_PASSWORD` и `JUDGE_MODEL`: воркер судьи, Redis и Grafana поднимаются вместе с API. Строки `GOOGLE_API_KEY=`, `JUDGE_GOOGLE_API_KEY=`, `LANGFUSE_PUBLIC_KEY=` и `LANGFUSE_SECRET_KEY=` тоже должны быть в файле, даже если значения пустые: без них деплой остановится с ошибкой. Закройте файл от других пользователей: `chmod 600 .env`.
 
 3. Запустите:
 
