@@ -22,7 +22,7 @@ def build_judge(settings: JudgeSettings) -> Judge:
         google_api_key=settings.judge_google_api_key,
         ollama_base_url=settings.judge_ollama_base_url,
         ollama_num_ctx=settings.judge_ollama_num_ctx,
-        thinking=settings.judge_thinking,
+        ollama_thinking=settings.judge_ollama_thinking,
     )
     return Judge(
         get_judge(model), model_name(settings.judge_provider, settings.judge_model)

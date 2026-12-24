@@ -8,9 +8,6 @@ from pydantic import SecretStr
 
 from app.config import Provider, Settings
 
-# 0 turns thinking off, -1 lets the model decide, None keeps the model's default.
-GEMINI_THINKING_BUDGET = {False: 0, True: -1, None: None}
-
 
 def get_chat_model(settings: Settings, provider: Provider, model: str) -> BaseChatModel:
     return build_chat_model(
@@ -31,7 +28,7 @@ def build_chat_model(
     google_api_key: SecretStr | None,
     ollama_base_url: str,
     ollama_num_ctx: int,
-    thinking: bool | None = None,
+    ollama_thinking: bool | None = None,
 ) -> BaseChatModel:
     match provider:
         case "gemini":
@@ -39,7 +36,6 @@ def build_chat_model(
                 model=model,
                 google_api_key=google_api_key,
                 timeout=timeout,
-                thinking_budget=GEMINI_THINKING_BUDGET[thinking],
             )
         case "ollama":
             return ChatOllama(
@@ -47,7 +43,7 @@ def build_chat_model(
                 base_url=ollama_base_url,
                 client_kwargs={"timeout": timeout},
                 num_ctx=ollama_num_ctx,
-                reasoning=thinking,
+                reasoning=ollama_thinking,
             )
         case _:
             assert_never(provider)
