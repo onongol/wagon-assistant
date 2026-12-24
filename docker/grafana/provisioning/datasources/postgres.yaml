@@ -12,4 +12,4 @@ datasources:
       sslmode: disable
       postgresVersion: 1800
     secureJsonData:
-      password: ${POSTGRES_PASSWORD}
+      password: $__file{/run/secrets/postgres_password}

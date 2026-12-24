@@ -132,7 +132,7 @@ make eval-rag LIMIT=0    # только 5 без ответа
    APP_TAG=<git rev-parse --short=7 <коммит>>
    ```
 
-   Там же нужны `REDIS_PASSWORD`, `JUDGE_PROVIDER` и `JUDGE_MODEL`: воркер судьи и Redis поднимаются вместе с API.
+   Там же нужны `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`, `JUDGE_PROVIDER` и `JUDGE_MODEL`: воркер судьи, Redis и Grafana поднимаются вместе с API. Закройте файл от других пользователей: `chmod 600 .env`.
 
 3. Запустите:
 

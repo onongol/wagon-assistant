@@ -1,16 +1,13 @@
 from urllib.parse import quote
 
 from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings
+
+from app.settings_sources import settings_config
 
 
 class RedisSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="REDIS_",
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
+    model_config = settings_config("REDIS_")
 
     host: str = "localhost"
     port: int = Field(default=6379, ge=1, le=65535)
