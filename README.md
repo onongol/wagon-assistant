@@ -1,161 +1,209 @@
 # wagon-assistant
 
-Чат-помощник осмотрщика грузовых вагонов: один агент ищет ответ в нормативной документации депо и отвечает со ссылками на документ и страницу.
+A chat assistant for freight wagon inspectors: a single agent searches the depot's regulatory documents and answers with references to the document and page. The documents, the questions and the answers are in Russian.
 
-## Установка
+## Architecture
+
+```mermaid
+flowchart LR
+    user([Inspector]) --> api["API and web chat<br/>FastAPI"]
+    api --> agent["Agent<br/>LangChain"]
+    agent <--> llm["Model<br/>Ollama or Gemini"]
+    agent -- "search_docs, MCP" --> search["Search server"]
+    search --> db[("Postgres<br/>pgvector, BM25")]
+    api -- "answer and feedback" --> db
+    api -- "answer id" --> redis[["Redis"]]
+    manifest["documents.jsonl"] -- "make ingest" --> redis
+    redis --> worker["Celery worker"]
+    worker -- "PDF chunks, judge scores" --> db
+    db --> grafana["Grafana"]
+```
+
+### How an answer is produced
+
+1. `POST /chat` passes the question to the agent. The agent keeps the chat history in process memory by `thread_id`, so it is lost when the API restarts.
+2. The agent calls the `search_docs` tool, at most three times per question. The tool runs in a separate process, an MCP server that starts together with the API.
+3. The search takes the 20 best chunks by meaning (embeddings) and the 20 best by words (BM25), merges the two lists by rank (RRF) and returns 5. If the query names a clause («п. 2.8.3»), chunks with that clause come first.
+4. The model refers to chunks by number, and the code replaces the numbers with the document and page. A number that was not in the search results of this chat, or a reference the model wrote by hand, is marked «(источник не подтверждён)» ("source not confirmed").
+5. The answer is saved to the `answers` table, its id goes to the queue, and the user gets the answer without waiting for the judge.
+
+The terminal chat (`make chat`) uses the same agent but does not save or evaluate answers.
+
+### How a document becomes searchable
+
+Docling parses the PDF, the text is split into chunks of up to 384 tokens along the document structure (each chunk starts with its section heading), embeddings are computed for the chunks, and everything is written to Postgres. Each embedding model has its own table, so after changing `EMBEDDING_MODEL` the documents have to be ingested again.
+
+### Code
+
+| Path in `src/app/` | What it does |
+|---|---|
+| `api/`, `chat_service.py`, `cli.py` | HTTP API with the web chat, and the terminal chat |
+| `agent/` | building the agent, prompt, limits, calling it |
+| `mcp_server.py` | the `search_docs` tool |
+| `search/` | search by meaning, words and clause number; citation checks |
+| `ingest/` | PDF parsing and chunking |
+| `indexing/` | index updates: what to add, replace and delete |
+| `db/` | Postgres connection and index tables |
+| `worker/` | Celery queue and tasks: ingestion and the judge |
+| `monitoring/` | the judge, answer and feedback tables |
+| `tracing/` | Langfuse tracing |
+| `evaluation/` | evaluation of search and answers on test questions |
+| `llm.py`, `config.py` | model provider selection and settings |
+
+## Installation
 
 ```bash
 uv sync
-cp .env.example .env   # провайдер, модели, пароль базы
-uv run nbstripout --install   # очищать outputs ноутбуков при коммите
+cp .env.example .env   # provider, models, database password
+uv run nbstripout --install   # strip notebook outputs on commit
 ```
 
-Для Ollama нужны модели из `.env`: `ollama pull qwen3.5:9b` и `ollama pull qwen3-embedding:4b`.
+Ollama needs the models from `.env`: `ollama pull qwen3.5:9b` and `ollama pull qwen3-embedding:4b`.
 
-## Загрузка документов
+## Ingesting documents
 
-PDF в репозиторий не входят: положите их в `data/docs/` под именами из `data/docs/documents.jsonl` (по строке на документ: `file` — файл, `source` — обозначение в ссылках).
+The PDFs are not in the repository: put them in `data/docs/` under the names listed in `data/docs/documents.jsonl` (one line per document: `file` is the file name, `source` is the name used in references).
 
 ```bash
-make db       # база Postgres в Docker, порт 5433
-make redis    # очередь в Docker, порт 6380, пароль — REDIS_PASSWORD в .env
-make worker   # воркер, в отдельном терминале
-make ingest   # ставит в очередь по задаче на документ
+make db       # Postgres in Docker, port 5433
+make redis    # queue in Docker, port 6380, password is REDIS_PASSWORD in .env
+make worker   # worker, in a separate terminal
+make ingest   # queues one task per document
 ```
 
-`make ingest` сразу завершается, а документы по одному загружает `make worker`: ход и ошибки видны в его логе. Если воркер остановлен, задачи ждут в Redis. Воркер в Docker документы не загружает: в его образе нет Docling и PDF, он слушает только очередь судьи.
+`make ingest` exits right away, and `make worker` ingests the documents one by one: progress and errors are in its log. If the worker is stopped, the tasks wait in Redis. The Docker worker does not ingest documents: its image has neither Docling nor the PDFs, and it listens only to the judge queue.
 
-После изменения кода, `.env` или версии Docling перезапустите `make worker`: он держит старую версию в памяти и может пропустить документ как неизменённый.
+Restart `make worker` after changing the code, `.env` or the Docling version: it keeps the old version in memory and may skip a document as unchanged.
 
-Без очереди и воркера: `make ingest DIRECT=1`.
+Without the queue and the worker: `make ingest DIRECT=1`.
 
-`make db` собирает образ из `docker/postgres/Dockerfile`: Postgres 18 с расширениями pgvector (поиск по смыслу) и `pg_textsearch` (поиск по словам, BM25). Первая сборка скачивает пакеты, следующие берут их из кэша.
+`make db` builds the image from `docker/postgres/Dockerfile`: Postgres 18 with the pgvector (search by meaning) and `pg_textsearch` (search by words, BM25) extensions. The first build downloads the packages, later builds take them from the cache.
 
-Пароль базы задаётся в `.env` (`POSTGRES_PASSWORD`).
+The database password is set in `.env` (`POSTGRES_PASSWORD`).
 
-Загружаются только новые и изменённые документы, остальные пропускаются, поэтому повторный `make ingest` не создаёт дублей. Документы, убранные из `documents.jsonl`, удаляет из базы только `make ingest DIRECT=1` или `make reindex`. Документ считается изменённым, если после разбора и нарезки получились другие фрагменты: изменился PDF, версия Docling или правила нарезки в коде. `make ingest DIRECT=1` в конце печатает, сколько документов добавлено, обновлено, удалено и пропущено.
+Only new and changed documents are ingested and the rest are skipped, so running `make ingest` again does not create duplicates. Documents removed from `documents.jsonl` are deleted from the database only by `make ingest DIRECT=1` or `make reindex`. A document counts as changed if parsing and chunking produce different chunks: the PDF, the Docling version or the chunking rules in the code have changed. At the end, `make ingest DIRECT=1` prints how many documents were added, updated, deleted and skipped.
 
-`make reindex` удаляет таблицы и загружает всё заново, без очереди. Он нужен, если загрузка просит его (изменилась схема таблиц) или если модель эмбеддингов скачана заново под тем же именем: такую замену `make ingest` не замечает. Пока идёт `make reindex`, поиск видит только уже загруженную часть документов. Если модель эмбеддингов недоступна в самом начале, старый индекс остаётся целым; если пересборка упала посередине, индекс остаётся неполным до следующего успешного `make reindex`.
+`make reindex` drops the tables and ingests everything from scratch, without the queue. Use it when ingestion asks for it (the table schema has changed) or when the embedding model was downloaded again under the same name: `make ingest` does not notice such a replacement. While `make reindex` is running, search sees only the documents ingested so far. If the embedding model is unavailable at the very start, the old index stays intact; if the rebuild fails halfway, the index stays incomplete until the next successful `make reindex`.
 
-Если база загружена версией без реестра документов (таблицы `…__sources`), загрузка остановится с подсказкой: один раз запустите `make reindex`.
+If the database was filled by a version without the document registry (the `…__sources` tables), ingestion stops with a hint: run `make reindex` once.
 
-Разобранные PDF сохраняются в `data/parsed/`, поэтому повторная загрузка не разбирает их заново. Для каждого PDF там два файла:
+Parsed PDFs are saved in `data/parsed/`, so ingesting again does not parse them again. Each PDF has two files there:
 
-- `.json` — из него строится индекс;
-- `.md` — копия для проверки глазами, её правки ни на что не влияют.
+- `.json` is what the index is built from;
+- `.md` is a copy for reading by eye; editing it has no effect.
 
-Если изменился PDF или версия Docling, файл разбирается заново автоматически. Если изменились настройки разбора в коде, удалите `data/parsed/`.
+If the PDF or the Docling version changes, the file is parsed again automatically. If the parsing settings in the code change, delete `data/parsed/`.
 
-## Чат
+## Chat
 
 ```bash
 make chat
 ```
 
-## Оценка ответов
+## Answer evaluation
 
-Каждый ответ `POST /chat` оценивает LLM-судья: отвечает ли он на вопрос (`RELEVANT`, `PARTLY_RELEVANT`, `NON_RELEVANT`, с кратким объяснением). Оценка пишется в таблицу `answers`, её показывает Grafana, а при включённой трассировке ещё и в Langfuse.
+An LLM judge evaluates every `POST /chat` answer: does it answer the question (`RELEVANT`, `PARTLY_RELEVANT`, `NON_RELEVANT`, with a short explanation). The score is written to the `answers` table and shown in Grafana, and also in Langfuse when tracing is on.
 
-Судья работает в отдельном процессе, воркере Celery. API сохраняет ответ, ставит задачу в очередь Redis и сразу отвечает пользователю. Если воркер остановлен, задачи ждут в Redis и выполнятся после его запуска.
+The judge runs in a separate process, a Celery worker. The API saves the answer, puts a task in the Redis queue and replies to the user right away. If the worker is stopped, the tasks wait in Redis and run once it starts.
 
 ```bash
-make redis    # очередь в Docker, порт 6380, пароль — REDIS_PASSWORD в .env
-make worker   # воркер судьи и загрузки, в отдельном терминале
-make run      # API и веб-чат
+make redis    # queue in Docker, port 6380, password is REDIS_PASSWORD in .env
+make worker   # judge and ingestion worker, in a separate terminal
+make run      # API and web chat
 ```
 
-`make up` поднимает в Docker всё сразу, вместе с Redis и воркером.
+`make up` starts everything in Docker at once, including Redis and the worker.
 
-- Настройки судьи в `.env` полностью отдельные от настроек агента. Провайдер — `JUDGE_PROVIDER` (`ollama` по умолчанию или `gemini`), модель — `JUDGE_MODEL`, без неё воркер не запустится. Подключение: `JUDGE_TIMEOUT`, для Ollama — `JUDGE_OLLAMA_BASE_URL` (из контейнеров — `JUDGE_OLLAMA_DOCKER_URL`), `JUDGE_OLLAMA_NUM_CTX`, для Gemini — `JUDGE_GOOGLE_API_KEY` (обязателен). Настройки агента судья не берёт: если свои не заданы, действуют значения по умолчанию. Размышления модели Ollama перед оценкой включает `JUDGE_OLLAMA_THINKING=true`, по умолчанию они выключены; модель Gemini работает со своими настройками размышлений.
-- Сколько задач воркер выполняет одновременно, задаёт `WORKER_CONCURRENCY` (по умолчанию 1, для локальной Ollama больше не нужно). В Docker значение берётся из `.env`, для `make worker` — из окружения: `WORKER_CONCURRENCY=2 make worker`.
-- Если модель не ответила за все повторы или Redis был недоступен, ответ остаётся без оценки. `make judge-missing` ставит в очередь все такие ответы.
+- The judge settings in `.env` are fully separate from the agent settings. The provider is `JUDGE_PROVIDER` (`ollama` by default, or `gemini`), the model is `JUDGE_MODEL`; the worker does not start without it. Connection: `JUDGE_TIMEOUT`; for Ollama, `JUDGE_OLLAMA_BASE_URL` (from containers, `JUDGE_OLLAMA_DOCKER_URL`) and `JUDGE_OLLAMA_NUM_CTX`; for Gemini, `JUDGE_GOOGLE_API_KEY` (required). The judge never uses the agent settings: if its own are not set, the defaults apply. `JUDGE_OLLAMA_THINKING=true` lets an Ollama model think before scoring, which is off by default; a Gemini model uses its own thinking settings.
+- `WORKER_CONCURRENCY` sets how many tasks the worker runs at once (1 by default; a local Ollama needs no more). In Docker the value comes from `.env`, for `make worker` from the environment: `WORKER_CONCURRENCY=2 make worker`.
+- If the model did not respond in any of the retries, or Redis was unavailable, the answer stays without a score. `make judge-missing` queues all such answers.
 
-### На проверочных вопросах
+### On test questions
 
 ```bash
 make db
-make eval-rag            # 50 вопросов с эталонной страницей и 5 без ответа в документах
-make eval-rag LIMIT=5    # случайные 5 из 50, при каждом запуске те же, и 5 без ответа
-make eval-rag LIMIT=0    # только 5 без ответа
+make eval-rag            # 50 questions with a reference page and 5 with no answer in the documents
+make eval-rag LIMIT=5    # a random 5 of the 50, the same on every run, and the 5 with no answer
+make eval-rag LIMIT=0    # only the 5 with no answer
 ```
 
-Команда задаёт агенту вопросы из `eval/questions_docs.jsonl`, каждый в отдельном разговоре, и собирает ответ так же, как `POST /chat`. Затем ответ оценивает тот же судья (`JUDGE_PROVIDER`, `JUDGE_MODEL`), а код проверяет то, чего судья не видит: сослался ли ответ на эталонную страницу, нашёл ли её поиск, вызван ли поиск, нет ли неподтверждённых ссылок, на русском ли ответ, отказался ли агент отвечать. На 5 вопросов без ответа в документах (`no_answer`) агент должен отказаться; судья их не оценивает. Результат пишется в `data/eval/rag-eval-<модель агента>.csv`: одна строка на вопрос, каждая дописывается сразу, так что прерванный прогон оставляет готовые строки. Следующий запуск с той же моделью перезаписывает файл.
+The command asks the agent the questions from `eval/questions_docs.jsonl`, each in its own chat, and assembles the answer the same way as `POST /chat`. The same judge (`JUDGE_PROVIDER`, `JUDGE_MODEL`) then scores the answer, and the code checks what the judge cannot see: whether the answer refers to the reference page, whether the search found that page, whether the search was called, whether there are unconfirmed references, whether the answer is in Russian, and whether the agent refused to answer. On the 5 questions with no answer in the documents (`no_answer`) the agent must refuse; the judge does not score them. The result is written to `data/eval/rag-eval-<agent model>.csv`, one line per question. Each line is written immediately, so an interrupted run keeps the finished ones. The next run with the same model overwrites the file.
 
-Ошибка на одном вопросе (тайм-аут, недоступная модель, сбой судьи) не останавливает прогон: её текст попадает в колонку `error`.
+An error on one question (a timeout, an unavailable model, a judge failure) does not stop the run: its text goes to the `error` column.
 
-Команда ничего не выводит, результат смотрите в CSV. Сначала проверьте колонки:
+The command prints nothing; see the CSV for the result. Check these columns first:
 
-- `answered_no_answer` — агент ответил на вопрос без ответа в документах, `True` быть не должно;
-- `refused_found` — агент отказался, хотя поиск нашёл эталонную страницу, `True` быть не должно;
-- `no_search` — агент ответил или отказался, не поискав, `True` быть не должно;
-- `error` — должна быть пустой.
+- `answered_no_answer`: the agent answered a question that has no answer in the documents; should never be `True`;
+- `refused_found`: the agent refused although the search found the reference page; should never be `True`;
+- `no_search`: the agent answered or refused without searching; should never be `True`;
+- `error`: should be empty.
 
-Отказ определяется по точной фразе из промпта — «В документации ответ не найден» (`NO_ANSWER_REPLY`). Отказ другими словами не засчитывается, поэтому перед выводами прочитайте сам ответ в CSV.
+A refusal is detected by the exact phrase from the prompt, «В документации ответ не найден» ("No answer found in the documentation", `NO_ANSWER_REPLY`). A refusal in other words does not count, so read the answer itself in the CSV before drawing conclusions.
 
-Колонки, разбор результатов и сравнение двух моделей описаны в `notebooks/rag_judge.ipynb`.
+The columns, an analysis of the results and a comparison of two models are in `notebooks/rag_judge.ipynb`.
 
-## Трассировка
+## Tracing
 
-Каждый вопрос к `POST /chat` (в том числе из веб-чата на `make run`) можно записать в [Langfuse Cloud](https://cloud.langfuse.com) — дерево шагов агента с вызовами `search_docs`, токенами и временем каждого вызова модели. Без ключей трассировка выключена, приложение работает как обычно.
+Every question to `POST /chat` (including from the web chat on `make run`) can be recorded in [Langfuse Cloud](https://cloud.langfuse.com): a tree of the agent's steps with `search_docs` calls, tokens and the time of each model call. Without keys tracing is off and the application works as usual.
 
-1. Зарегистрируйтесь в Langfuse Cloud, создайте проект, в Settings → API Keys создайте ключи.
-2. Пропишите их в `.env`:
+1. Sign up for Langfuse Cloud, create a project, and create keys in Settings → API Keys.
+2. Add them to `.env`:
 
    ```
    LANGFUSE_PUBLIC_KEY='pk-lf-...'
    LANGFUSE_SECRET_KEY='sk-lf-...'
    ```
 
-   `LANGFUSE_BASE_URL` нужен только для региона US (`https://us.cloud.langfuse.com`) или своего сервера Langfuse.
-3. Перезапустите приложение и задайте вопрос — трасса появится в проекте, раздел Tracing. Вопросы одного диалога собираются в одну сессию (Sessions).
+   `LANGFUSE_BASE_URL` is needed only for the US region (`https://us.cloud.langfuse.com`) or your own Langfuse server.
+3. Restart the application and ask a question. The trace appears in the project under Tracing. Questions from one chat are grouped into one session (Sessions).
 
-Вопросы, ответы и найденные фрагменты документов уходят в облако Langfuse. Если так нельзя, Langfuse разворачивается у себя по [инструкции self-hosting](https://langfuse.com/self-hosting), в `.env` меняется только адрес.
+Questions, answers and the document chunks found are sent to the Langfuse cloud. If that is not acceptable, you can host Langfuse yourself by following the [self-hosting guide](https://langfuse.com/self-hosting); only the address in `.env` changes.
 
-Оценка судьи попадает в ту же трассу: узел `judge` с вызовом модели и score `relevance` с объяснением в комментарии.
+The judge's score goes to the same trace: a `judge` node with the model call, and a `relevance` score with the explanation in the comment.
 
-Терминальный чат (`make chat`) не трассируется.
+The terminal chat (`make chat`) is not traced.
 
-## Деплой
+## Deployment
 
-После каждого пуша в `main` CI собирает образ API (`linux/amd64`) и кладёт его в GHCR с тегом из 7 символов sha коммита. Сервер не собирает приложение, а скачивает этот образ.
+After every push to `main`, CI builds the API image (`linux/amd64`) and pushes it to GHCR, tagged with the first 7 characters of the commit sha. The server does not build the application, it pulls this image.
 
-1. Один раз на сервере войдите в GHCR. Пакет приватный, поэтому нужен classic PAT сервисного аккаунта только с правом `read:packages`, а не личный токен:
+1. Log in to GHCR on the server once. The package is private, so you need a classic PAT of a service account with only the `read:packages` scope, not a personal token:
 
    ```bash
-   docker login ghcr.io -u <аккаунт>
+   docker login ghcr.io -u <account>
    ```
 
-2. Пропишите образ и тег в `.env` сервера:
+2. Set the image and tag in the server's `.env`:
 
    ```
-   APP_IMAGE=ghcr.io/<владелец>/wagon-assistant
-   APP_TAG=<git rev-parse --short=7 <коммит>>
+   APP_IMAGE=ghcr.io/<owner>/wagon-assistant
+   APP_TAG=<git rev-parse --short=7 <commit>>
    ```
 
-   Там же нужны `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `GRAFANA_ADMIN_PASSWORD` и `JUDGE_MODEL`: воркер судьи, Redis и Grafana поднимаются вместе с API. Строки `GOOGLE_API_KEY=`, `JUDGE_GOOGLE_API_KEY=`, `LANGFUSE_PUBLIC_KEY=` и `LANGFUSE_SECRET_KEY=` тоже должны быть в файле, даже если значения пустые: без них деплой остановится с ошибкой. Закройте файл от других пользователей: `chmod 600 .env`.
+   `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `GRAFANA_ADMIN_PASSWORD` and `JUDGE_MODEL` are needed there too: the judge worker, Redis and Grafana start together with the API. The lines `GOOGLE_API_KEY=`, `JUDGE_GOOGLE_API_KEY=`, `LANGFUSE_PUBLIC_KEY=` and `LANGFUSE_SECRET_KEY=` must also be in the file, even if the values are empty: without them the deployment stops with an error. Close the file to other users: `chmod 600 .env`.
 
-3. Запустите:
+3. Run:
 
    ```bash
    make deploy
    ```
 
-Для отката верните в `APP_TAG` прежний тег из списка версий пакета и снова запустите `make deploy`. Если образ не скачался (опечатка в теге, нет логина, CI ещё не закончил), деплой останавливается с ошибкой. Собрать приложение из исходников на сервере он не пытается.
+To roll back, set `APP_TAG` to the previous tag from the package's version list and run `make deploy` again. If the image cannot be pulled (a typo in the tag, no login, CI has not finished yet), the deployment stops with an error. It does not try to build the application from source on the server.
 
-Пока нужен checkout репозитория на том же коммите: Postgres собирается из `docker/postgres`, а Grafana берёт настройки из `docker/grafana`.
+For now the server needs a checkout of the repository at the same commit: Postgres is built from `docker/postgres`, and Grafana takes its configuration from `docker/grafana`.
 
-## Проверки
+## Checks
 
 ```bash
 uv run ruff check src tests
 uv run pytest
-uv run pytest -m integration   # нужна база: make db
-uv run pytest -m eval          # пороги качества: нужны база с документами и модели из .env
+uv run pytest -m integration   # needs the database: make db
+uv run pytest -m eval          # quality thresholds: needs the database with documents and the models from .env
 ```
 
-`pytest -m eval` идёт около 12 минут на `qwen3.5:9b` (M4, 16 ГБ) и запускается только локально, перед слиянием веток, которые меняют поиск, промпт, нарезку или модели. Он проверяет:
+`pytest -m eval` takes about 12 minutes on `qwen3.5:9b` (M4, 16 GB) and is run only locally, before merging branches that change the search, prompt, chunking or models. It checks:
 
-- `hit@5` гибридного поиска на всех вопросах с эталонной страницей — не ниже 95% от базы в `eval/baseline/`;
-- ответы агента на 20 вопросов, из них 10 без ответа в документах, — ни одной ссылки «(источник не подтверждён)».
+- `hit@5` of the hybrid search on all questions with a reference page: at least 95% of the baseline in `eval/baseline/`;
+- the agent's answers to 20 questions, 10 of them with no answer in the documents: not a single «(источник не подтверждён)» reference.
 
-База обновляется вручную: `make eval-search`, затем скопируйте CSV из `data/eval/` в `eval/baseline/` и закоммитьте.
+The baseline is updated by hand: run `make eval-search`, then copy the CSV from `data/eval/` to `eval/baseline/` and commit it.
