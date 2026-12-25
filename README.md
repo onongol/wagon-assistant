@@ -62,7 +62,7 @@ Ollama needs the models from `.env`: `ollama pull qwen3.5:9b` and `ollama pull q
 
 ## Ingesting documents
 
-The PDFs are not in the repository: put them in `data/docs/` under the names listed in `data/docs/documents.jsonl` (one line per document: `file` is the file name, `source` is the name used in references).
+The list of documents, `data/docs/documents.jsonl`, is in the repository (one line per document: `file` is the file name, `source` is the name used in references). The PDFs are not: get them from the project maintainer and put them in `data/docs/` under the names from the list.
 
 ```bash
 make db       # Postgres in Docker, port 5433
