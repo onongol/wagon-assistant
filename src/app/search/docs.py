@@ -1,9 +1,9 @@
 from langchain_core.documents import Document
 
-from app.config import Settings
 from app.db.chunk_table import ChunkTable
 from app.db.config import DatabaseSettings
-from app.llm import get_embeddings
+from app.llm.config import Settings
+from app.llm.models import get_embeddings
 from app.search.hybrid import hybrid_search
 from app.search.rows import connect_read_only
 

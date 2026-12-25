@@ -2,7 +2,7 @@ import pytest
 from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
 from langchain_ollama import ChatOllama, OllamaEmbeddings
 
-from app.llm import get_chat_model, get_embeddings
+from app.llm.models import get_chat_model, get_embeddings
 
 
 @pytest.fixture

@@ -47,7 +47,7 @@ Docling parses the PDF, the text is split into chunks of up to 384 tokens along 
 | `monitoring/` | the judge, answer and feedback tables |
 | `tracing/` | Langfuse tracing |
 | `evaluation/` | evaluation of search and answers on test questions |
-| `llm.py`, `config.py` | model provider selection and settings |
+| `llm/` | settings, model provider selection |
 
 ## Installation
 

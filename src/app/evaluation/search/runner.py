@@ -1,10 +1,10 @@
 from functools import partial
 
-from app.config import Settings
 from app.db.config import DatabaseSettings
 from app.evaluation.questions import QUESTIONS, load_questions
 from app.evaluation.search.metrics import LIMIT, score_groups
 from app.evaluation.search.ranking import ranks_by_kind
+from app.llm.config import Settings
 from app.search.docs import search_documentation
 
 

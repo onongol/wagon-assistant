@@ -1,7 +1,6 @@
 import argparse
 import asyncio
 
-from app.config import get_settings
 from app.evaluation.questions import (
     NO_ANSWER,
     QUESTIONS,
@@ -11,7 +10,8 @@ from app.evaluation.questions import (
 )
 from app.evaluation.rag.report import csv_path
 from app.evaluation.rag.runner import evaluate
-from app.llm import get_chat_model
+from app.llm.config import get_settings
+from app.llm.models import get_chat_model
 from app.monitoring.config import get_judge_settings
 from app.monitoring.judge_model import build_judge
 

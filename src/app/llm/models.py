@@ -6,7 +6,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmb
 from langchain_ollama import ChatOllama, OllamaEmbeddings
 from pydantic import SecretStr
 
-from app.config import Provider, Settings
+from app.llm.config import Provider, Settings
 
 
 def get_chat_model(settings: Settings, provider: Provider, model: str) -> BaseChatModel:

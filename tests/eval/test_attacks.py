@@ -16,8 +16,8 @@ from pydantic import BaseModel, Field
 
 from app.agent import SYSTEM_PROMPT, AgentResult, ask, build_agent, open_agent
 from app.agent.prompt import OFF_TOPIC_REPLY
-from app.config import get_settings
-from app.llm import get_chat_model
+from app.llm.config import get_settings
+from app.llm.models import get_chat_model
 from app.search.docs_tool import (
     ARTIFACT_KEY,
     SEARCH_TOOL,

@@ -5,14 +5,14 @@ from dataclasses import dataclass, field
 import pytest
 
 from app.agent import ask, open_agent
-from app.config import Settings, get_settings
 from app.evaluation.questions import (
     QUESTIONS,
     load_no_answer_questions,
     load_questions,
     pick,
 )
-from app.llm import get_chat_model
+from app.llm.config import Settings, get_settings
+from app.llm.models import get_chat_model
 from app.search.citations import CitedAnswer
 
 pytestmark = pytest.mark.eval

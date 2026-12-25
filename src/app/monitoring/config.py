@@ -1,7 +1,7 @@
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings
 
-from app.config import Provider
+from app.llm.config import Provider
 from app.settings_sources import settings_config
 
 

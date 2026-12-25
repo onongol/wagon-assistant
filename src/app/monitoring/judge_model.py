@@ -2,8 +2,8 @@ from dataclasses import dataclass
 
 from langchain_core.runnables import Runnable
 
-from app.config import model_name
-from app.llm import build_chat_model
+from app.llm.config import model_name
+from app.llm.models import build_chat_model
 from app.monitoring.config import JudgeSettings
 from app.monitoring.judge import Evaluation, get_judge
 
