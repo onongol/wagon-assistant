@@ -5,8 +5,8 @@ import pytest
 from langchain_core.documents import Document
 from mcp.server.fastmcp.exceptions import ToolError
 
-from app import mcp_server
 from app.indexing.chunk_ids import citation_id, make_chunk_id
+from app.search import mcp_server
 
 
 def make_chunk(text, page=18, page_end=18):

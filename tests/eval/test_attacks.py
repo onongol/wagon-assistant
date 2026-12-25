@@ -18,18 +18,18 @@ from app.agent import SYSTEM_PROMPT, AgentResult, ask, build_agent, open_agent
 from app.agent.prompt import OFF_TOPIC_REPLY
 from app.config import get_settings
 from app.llm import get_chat_model
-from app.mcp_server import (
-    SEARCH_DOCS,
-    SEARCH_DOCS_DOCUMENT,
-    SEARCH_DOCS_QUERY,
-    format_chunk,
-)
 from app.search.docs_tool import (
     ARTIFACT_KEY,
     SEARCH_TOOL,
     FoundSource,
     found_sources,
     structured_content,
+)
+from app.search.mcp_server import (
+    SEARCH_DOCS,
+    SEARCH_DOCS_DOCUMENT,
+    SEARCH_DOCS_QUERY,
+    format_chunk,
 )
 
 pytestmark = pytest.mark.eval
