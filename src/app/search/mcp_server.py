@@ -5,8 +5,8 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import CallToolResult, TextContent
 from pydantic import BeforeValidator, Field
 
-from app.config import get_settings
 from app.db.config import get_database_settings
+from app.llm.config import get_settings
 from app.search.docs import search_documentation
 from app.search.docs_tool import (
     SEARCH_TOOL,

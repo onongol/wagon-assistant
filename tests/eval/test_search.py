@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from app.config import get_settings
 from app.db.config import get_database_settings
 from app.evaluation.output import output_path
 from app.evaluation.search.metrics import TOTAL
 from app.evaluation.search.runner import evaluate_search
+from app.llm.config import get_settings
 from app.search.docs import DOCS_LIMIT
 
 pytestmark = pytest.mark.eval

@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 import pytest
 
-from app.config import Settings
+from app.llm.config import Settings
 from app.tracing import client
 
 

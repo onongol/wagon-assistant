@@ -10,7 +10,7 @@ from langchain_mcp_adapters.tools import load_mcp_tools
 DOCS_SERVER = {
     "transport": "stdio",
     "command": sys.executable,
-    "args": ["-m", "app.mcp_server"],
+    "args": ["-m", "app.search.mcp_server"],
     # Without env, MCP passes the subprocess only a safe minimum (PATH, HOME...),
     # but the server needs keys and settings from the environment.
     "env": dict(os.environ),

@@ -5,8 +5,8 @@ from celery.signals import worker_init
 from celery.worker import WorkController
 from pydantic import ValidationError
 
-from app.config import get_settings
 from app.db.index_store import IngestRunningError
+from app.llm.config import get_settings
 from app.worker.celery_app import INGEST_QUEUE, celery_app
 from app.worker.task_names import INGEST_TASK
 from app.worker.tasks.retry import BACKOFF, RETRY_ON, temporary_model_errors

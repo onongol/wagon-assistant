@@ -5,8 +5,8 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 
 from app.agent import AgentError, ask, open_agent
-from app.config import get_settings
-from app.llm import get_chat_model
+from app.llm.config import get_settings
+from app.llm.models import get_chat_model
 
 THREAD: RunnableConfig = {"configurable": {"thread_id": "terminal"}}
 

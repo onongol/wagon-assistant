@@ -8,9 +8,9 @@ from app.agent import AgentError, open_agent
 from app.api.dependencies import State
 from app.api.errors import agent_error
 from app.api.routers import chat, feedback, page
-from app.config import get_settings, model_name
 from app.db.config import get_database_settings
-from app.llm import get_chat_model
+from app.llm.config import get_settings, model_name
+from app.llm.models import get_chat_model
 from app.monitoring.db.create_table import create_table
 from app.tracing.client import get_langfuse
 from app.tracing.config import get_langfuse_settings

@@ -39,8 +39,7 @@ Docling parses the PDF, the text is split into chunks of up to 384 tokens along 
 |---|---|
 | `api/`, `chat_service.py`, `cli.py` | HTTP API with the web chat, and the terminal chat |
 | `agent/` | building the agent, prompt, limits, calling it |
-| `mcp_server.py` | the `search_docs` tool |
-| `search/` | search by meaning, words and clause number; citation checks |
+| `search/` | search by meaning, words and clause number; citation checks; the MCP server with the `search_docs` tool |
 | `ingest/` | PDF parsing and chunking |
 | `indexing/` | index updates: what to add, replace and delete |
 | `db/` | Postgres connection and index tables |
@@ -48,7 +47,7 @@ Docling parses the PDF, the text is split into chunks of up to 384 tokens along 
 | `monitoring/` | the judge, answer and feedback tables |
 | `tracing/` | Langfuse tracing |
 | `evaluation/` | evaluation of search and answers on test questions |
-| `llm.py`, `config.py` | model provider selection and settings |
+| `llm/` | settings, model provider selection |
 
 ## Installation
 

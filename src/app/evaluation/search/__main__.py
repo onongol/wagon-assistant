@@ -1,8 +1,8 @@
-from app.config import get_settings
 from app.db.config import get_database_settings
 from app.evaluation.output import output_path
 from app.evaluation.search.report import write_table
 from app.evaluation.search.runner import evaluate_search
+from app.llm.config import get_settings
 
 
 def main() -> None:

@@ -1,10 +1,10 @@
-from app.config import get_settings
 from app.db.config import get_database_settings
 from app.db.connect import prepare_database
 from app.indexing.sync import sync_source
 from app.ingest.chunker import build_chunker
 from app.ingest.document import MANIFEST, load_documents
-from app.llm import get_embeddings
+from app.llm.config import get_settings
+from app.llm.models import get_embeddings
 
 
 def ingest_source(source: str) -> None:

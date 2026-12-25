@@ -1,7 +1,7 @@
 import pytest
 
-from app.config import Settings, get_settings
-from app.llm import get_chat_model, get_embeddings
+from app.llm.config import Settings, get_settings
+from app.llm.models import get_chat_model, get_embeddings
 
 pytestmark = pytest.mark.smoke
 
