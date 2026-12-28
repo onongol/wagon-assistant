@@ -1,7 +1,8 @@
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
-from app.agent import AgentResult
+from app.agent import AgentResult, AgentTimeout, ModelCall
+from app.monitoring.db.save import LlmCall
 from app.monitoring.to_answer import to_answer
 from app.search.citations import CitedAnswer
 from app.search.sources import Source
@@ -41,9 +42,17 @@ def two_searches():
     ]
 
 
-def make_answer(messages, cited=NO_CITATIONS):
+def make_answer(messages, cited=NO_CITATIONS, model_calls=()):
+    return answer_of(
+        AgentResult(
+            messages=messages, cited=cited, seconds=2.5, model_calls=model_calls
+        )
+    )
+
+
+def answer_of(outcome):
     return to_answer(
-        AgentResult(messages=messages, cited=cited, seconds=2.5),
+        outcome,
         thread_id="thread-1",
         question="А под погрузку?",
         model="ollama:test",
@@ -123,3 +132,42 @@ def test_counts_citations_and_unsupported_ones():
     )
     answer = make_answer([final_answer()], cited)
     assert (answer.citations, answer.unsupported_citations) == (2, 1)
+
+
+def test_numbers_model_calls_from_one():
+    calls = [
+        ModelCall(seconds=1.5, input_tokens=100, output_tokens=10, has_tool_calls=True),
+        ModelCall(
+            seconds=2.5, input_tokens=300, output_tokens=40, has_tool_calls=False
+        ),
+    ]
+    assert make_answer([final_answer()], model_calls=calls).llm_calls == (
+        LlmCall(
+            step=1,
+            input_tokens=100,
+            output_tokens=10,
+            seconds=1.5,
+            has_tool_calls=True,
+        ),
+        LlmCall(
+            step=2,
+            input_tokens=300,
+            output_tokens=40,
+            seconds=2.5,
+            has_tool_calls=False,
+        ),
+    )
+
+
+def test_failed_turn_keeps_its_interrupted_call():
+    error = AgentTimeout()
+    error.model_calls = [ModelCall(seconds=60.0)]
+    assert answer_of(error).llm_calls == (
+        LlmCall(
+            step=1,
+            input_tokens=None,
+            output_tokens=None,
+            seconds=60.0,
+            has_tool_calls=None,
+        ),
+    )
