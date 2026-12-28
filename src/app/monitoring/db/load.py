@@ -12,7 +12,7 @@ from app.monitoring.db.save import AnswerNotFoundError
 class StoredAnswer:
     thread_id: str
     question: str
-    answer: str
+    answer: str | None
     trace_id: str | None
     relevance: str | None
 
@@ -44,6 +44,10 @@ def load_answer(settings: DatabaseSettings, answer_id: UUID) -> StoredAnswer:
 def unjudged_answer_ids(settings: DatabaseSettings) -> list[UUID]:
     with connect(settings) as conn:
         rows = conn.execute(
-            "SELECT id FROM answers WHERE relevance IS NULL ORDER BY created_at"
+            """
+            SELECT id FROM answers
+            WHERE relevance IS NULL AND answer IS NOT NULL
+            ORDER BY created_at
+            """
         ).fetchall()
     return [answer_id for (answer_id,) in rows]
