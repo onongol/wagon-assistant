@@ -50,7 +50,7 @@ def _tracer() -> JudgeTracer:
 def judge_answer(answer_id: str) -> None:
     answer_uuid = UUID(answer_id)
     stored = load_answer(_db_settings(), answer_uuid)
-    if stored.relevance is not None:
+    if stored.answer is None or stored.relevance is not None:
         return
 
     judge = _judge()

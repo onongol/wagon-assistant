@@ -25,19 +25,26 @@ def tables(settings):
         conn.execute("DROP TABLE IF EXISTS feedback, answers")
 
 
-def make_answer(question="Какая толщина гребня?", trace_id=None):
+def make_answer(
+    question="Какая толщина гребня?",
+    trace_id=None,
+    answer="Не менее 24 мм [ПР НК В.1, стр. 3]",
+    stop_reason="stop",
+):
     return Answer(
         id=uuid.uuid4(),
         thread_id="thread-1",
         question=question,
-        answer="Не менее 24 мм [ПР НК В.1, стр. 3]",
+        answer=answer,
         model="ollama:test",
         response_time=1.5,
         input_tokens=100,
         output_tokens=20,
+        model_calls=3,
         search_calls=2,
         citations=1,
         unsupported_citations=0,
+        stop_reason=stop_reason,
         trace_id=trace_id,
     )
 
@@ -48,7 +55,8 @@ def read_answers(settings):
             "SELECT id, thread_id, question, answer, model, response_time, "
             "input_tokens, output_tokens, search_calls, citations, "
             "unsupported_citations, relevance, relevance_explanation, "
-            "judge_model, trace_id FROM answers ORDER BY created_at"
+            "judge_model, trace_id, model_calls, stop_reason "
+            "FROM answers ORDER BY created_at"
         ).fetchall()
 
 
@@ -80,6 +88,8 @@ def test_save_answer_stores_every_field_without_relevance(settings):
             None,
             None,
             "trace-1",
+            3,
+            "stop",
         )
     ]
 
@@ -113,7 +123,9 @@ def test_save_relevance_updates_only_that_answer(settings):
 def test_create_table_adds_new_columns_to_old_table(settings):
     with connect(settings) as conn:
         conn.execute(
-            "ALTER TABLE answers DROP COLUMN judge_model, DROP COLUMN trace_id"
+            "ALTER TABLE answers DROP COLUMN judge_model, DROP COLUMN trace_id, "
+            "DROP COLUMN model_calls, DROP COLUMN stop_reason, "
+            "ALTER COLUMN answer SET NOT NULL"
         )
     create_table(settings)
     answer = make_answer(trace_id="trace-1")
@@ -124,7 +136,10 @@ def test_create_table_adds_new_columns_to_old_table(settings):
         "Отвечает.",
         "ollama:judge",
         "trace-1",
+        3,
+        "stop",
     )
+    save_answer(settings, make_answer(answer=None, stop_reason="timeout"))
 
 
 @pytest.mark.usefixtures("tables")
@@ -200,3 +215,9 @@ def test_unjudged_answer_ids_skips_judged_ones(settings):
         save_answer(settings, answer)
     save_relevance(settings, judged.id, "RELEVANT", "Отвечает.", "ollama:judge")
     assert unjudged_answer_ids(settings) == [first.id, last.id]
+
+
+@pytest.mark.usefixtures("tables")
+def test_unjudged_answer_ids_skips_turns_without_an_answer(settings):
+    save_answer(settings, make_answer(answer=None, stop_reason="timeout"))
+    assert unjudged_answer_ids(settings) == []

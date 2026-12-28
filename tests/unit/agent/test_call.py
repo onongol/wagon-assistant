@@ -61,19 +61,25 @@ def endless_searches():
 def assert_ask_raises(model, error, time_limit=60):
     async def run():
         async with open_agent(model) as agent:
-            with pytest.raises(error):
+            with pytest.raises(error) as raised:
                 await ask(
                     agent,
                     "тест",
                     {"configurable": {"thread_id": "1"}},
                     time_limit=time_limit,
                 )
+            return raised.value
 
-    asyncio.run(run())
+    return asyncio.run(run())
 
 
 def test_endless_tool_calls_stop_at_step_limit():
-    assert_ask_raises(LoopingModel(messages=endless_searches()), StepLimitExceeded)
+    error = assert_ask_raises(
+        LoopingModel(messages=endless_searches()), StepLimitExceeded
+    )
+    assert isinstance(error.messages[0], AIMessage)
+    assert len(error.messages) > 1
+    assert error.seconds > 0
 
 
 def test_hanging_model_is_cut_off_by_timeout():

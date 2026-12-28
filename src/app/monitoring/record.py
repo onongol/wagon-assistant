@@ -9,6 +9,8 @@ logger = logging.getLogger(__name__)
 
 def record_answer(settings: DatabaseSettings, answer: Answer) -> None:
     save_answer(settings, answer)
+    if answer.answer is None:
+        return
     try:
         enqueue_judge(answer.id)
     except Exception:

@@ -1,3 +1,4 @@
+import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
 from app.agent import AgentResult
@@ -79,6 +80,26 @@ def test_sums_tokens_over_every_model_call():
 
 def test_counts_search_calls():
     assert make_answer(two_searches()).search_calls == 2
+
+
+def test_counts_model_calls():
+    assert make_answer(two_searches()).model_calls == 3
+
+
+@pytest.mark.parametrize(
+    ("metadata", "stop_reason"),
+    [
+        ({"done_reason": "length"}, "length"),
+        (
+            {"finish_reason": "MAX_TOKENS", "normalized_finish_reason": "length"},
+            "length",
+        ),
+        ({}, None),
+    ],
+)
+def test_takes_stop_reason_from_the_last_message(metadata, stop_reason):
+    turn = [AIMessage("ответ", response_metadata=metadata)]
+    assert make_answer(turn).stop_reason == stop_reason
 
 
 def test_ignores_other_tools():

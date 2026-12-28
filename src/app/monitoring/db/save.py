@@ -16,14 +16,16 @@ class Answer:
     id: UUID
     thread_id: str
     question: str
-    answer: str
+    answer: str | None
     model: str
     response_time: float
     input_tokens: int
     output_tokens: int
+    model_calls: int
     search_calls: int
     citations: int
     unsupported_citations: int
+    stop_reason: str | None
     trace_id: str | None
 
 
@@ -33,14 +35,14 @@ def save_answer(settings: DatabaseSettings, answer: Answer) -> None:
             """
             INSERT INTO answers (
                 id, thread_id, question, answer, model, response_time,
-                input_tokens, output_tokens, search_calls, citations,
-                unsupported_citations, trace_id
+                input_tokens, output_tokens, model_calls, search_calls,
+                citations, unsupported_citations, stop_reason, trace_id
             )
             VALUES (
                 %(id)s, %(thread_id)s, %(question)s, %(answer)s, %(model)s,
                 %(response_time)s, %(input_tokens)s, %(output_tokens)s,
-                %(search_calls)s, %(citations)s, %(unsupported_citations)s,
-                %(trace_id)s
+                %(model_calls)s, %(search_calls)s, %(citations)s,
+                %(unsupported_citations)s, %(stop_reason)s, %(trace_id)s
             )
             """,
             asdict(answer),

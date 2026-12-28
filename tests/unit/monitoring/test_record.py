@@ -6,7 +6,7 @@ import pytest
 from app.monitoring import record
 from app.monitoring.record import record_answer
 
-ANSWER = SimpleNamespace(id=uuid.uuid4())
+ANSWER = SimpleNamespace(id=uuid.uuid4(), answer="Не менее 25 мм.")
 
 
 @pytest.fixture
@@ -24,6 +24,12 @@ def steps(monkeypatch):
 def test_saves_then_queues_the_judge(steps):
     record_answer("db", ANSWER)
     assert steps == [("save", ANSWER), ("queue", ANSWER.id)]
+
+
+def test_turn_without_an_answer_is_not_judged(steps):
+    failed = SimpleNamespace(id=uuid.uuid4(), answer=None)
+    record_answer("db", failed)
+    assert steps == [("save", failed)]
 
 
 def test_broker_failure_is_logged_not_raised(steps, monkeypatch, caplog):

@@ -1,13 +1,19 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 
 import httpx
+from langchain_core.messages import BaseMessage
 from langgraph.errors import GraphRecursionError
 
 
 class AgentError(Exception):
+    """A turn without an answer; `ask` fills in what was done before the error."""
+
     message = ""
+    stop_reason = ""
+    messages: Sequence[BaseMessage] = ()
+    seconds: float = 0.0
 
     def __str__(self) -> str:
         return self.message
@@ -15,14 +21,17 @@ class AgentError(Exception):
 
 class AgentTimeout(AgentError):
     message = "Ответ занял слишком много времени. Попробуйте ещё раз."
+    stop_reason = "timeout"
 
 
 class ModelUnavailable(AgentError):
     message = "Модель сейчас недоступна. Попробуйте позже."
+    stop_reason = "model_unavailable"
 
 
 class StepLimitExceeded(AgentError):
     message = "Не удалось найти ответ. Уточните вопрос."
+    stop_reason = "step_limit"
 
 
 @asynccontextmanager

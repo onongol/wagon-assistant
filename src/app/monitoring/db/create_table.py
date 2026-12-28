@@ -9,14 +9,16 @@ def create_table(settings: DatabaseSettings) -> None:
                 id uuid PRIMARY KEY,
                 thread_id text NOT NULL,
                 question text NOT NULL,
-                answer text NOT NULL,
+                answer text,
                 model text NOT NULL,
                 response_time real NOT NULL,
                 input_tokens integer NOT NULL,
                 output_tokens integer NOT NULL,
+                model_calls integer,
                 search_calls integer NOT NULL,
                 citations integer NOT NULL DEFAULT 0,
                 unsupported_citations integer NOT NULL DEFAULT 0,
+                stop_reason text,
                 relevance text,
                 relevance_explanation text,
                 judge_model text,
@@ -29,7 +31,10 @@ def create_table(settings: DatabaseSettings) -> None:
             ADD COLUMN IF NOT EXISTS citations integer NOT NULL DEFAULT 0,
             ADD COLUMN IF NOT EXISTS unsupported_citations integer NOT NULL DEFAULT 0,
             ADD COLUMN IF NOT EXISTS judge_model text,
-            ADD COLUMN IF NOT EXISTS trace_id text
+            ADD COLUMN IF NOT EXISTS trace_id text,
+            ADD COLUMN IF NOT EXISTS model_calls integer,
+            ADD COLUMN IF NOT EXISTS stop_reason text,
+            ALTER COLUMN answer DROP NOT NULL
         """)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS feedback (

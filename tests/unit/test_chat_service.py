@@ -1,4 +1,5 @@
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -90,11 +91,32 @@ class FailingAgent:
     async def ainvoke(self, input, config):
         raise GraphRecursionError
 
+    async def aget_state(self, config):
+        messages = (await FakeAgent().ainvoke({}, config))["messages"]
+        return SimpleNamespace(values={"messages": messages[:-1]})
 
-def test_nothing_is_recorded_when_the_agent_fails(recorded):
+
+def test_failed_turn_is_recorded_without_an_answer(recorded):
     service = make_service(FailingAgent(), Tracing())
 
     with pytest.raises(StepLimitExceeded):
         asyncio.run(service.answer(QUESTION, "t-1"))
 
-    assert recorded == []
+    [(_, answer)] = recorded
+    assert (
+        answer.answer,
+        answer.stop_reason,
+        answer.model_calls,
+        answer.search_calls,
+    ) == (None, "step_limit", 1, 1)
+
+
+def test_agent_error_survives_a_failed_record(monkeypatch):
+    def db_down(db_settings, answer):
+        raise OSError("Postgres is down")
+
+    monkeypatch.setattr(chat_service, "record_answer", db_down)
+    service = make_service(FailingAgent(), Tracing())
+
+    with pytest.raises(StepLimitExceeded):
+        asyncio.run(service.answer(QUESTION, "t-1"))
