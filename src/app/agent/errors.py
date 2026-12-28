@@ -6,6 +6,8 @@ import httpx
 from langchain_core.messages import BaseMessage
 from langgraph.errors import GraphRecursionError
 
+from app.agent.model_calls import ModelCall
+
 
 class AgentError(Exception):
     """A turn without an answer; `ask` fills in what was done before the error."""
@@ -13,6 +15,7 @@ class AgentError(Exception):
     message = ""
     stop_reason = ""
     messages: Sequence[BaseMessage] = ()
+    model_calls: Sequence[ModelCall] = ()
     seconds: float = 0.0
 
     def __str__(self) -> str:
