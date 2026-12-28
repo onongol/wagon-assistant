@@ -7,6 +7,7 @@ from app.agent.errors import (
     StepLimitExceeded,
     agent_errors,
 )
+from app.agent.model_calls import ModelCall
 from app.agent.prompt import SYSTEM_PROMPT
 
 __all__ = [
@@ -16,6 +17,7 @@ __all__ = [
     "AgentError",
     "AgentResult",
     "AgentTimeout",
+    "ModelCall",
     "ModelUnavailable",
     "StepLimitExceeded",
     "agent_errors",

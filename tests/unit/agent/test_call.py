@@ -83,7 +83,33 @@ def test_endless_tool_calls_stop_at_step_limit():
 
 
 def test_hanging_model_is_cut_off_by_timeout():
-    assert_ask_raises(HangingModel(messages=iter([])), AgentTimeout, time_limit=0.1)
+    error = assert_ask_raises(
+        HangingModel(messages=iter([])), AgentTimeout, time_limit=0.1
+    )
+    [call] = error.model_calls
+    assert call.seconds > 0
+    assert (call.input_tokens, call.output_tokens, call.has_tool_calls) == (
+        None,
+        None,
+        None,
+    )
+
+
+def test_every_model_call_is_recorded_in_order():
+    usage = {"input_tokens": 100, "output_tokens": 10, "total_tokens": 110}
+    search = next(endless_searches()).model_copy(update={"usage_metadata": usage})
+    model = LoopingModel(messages=iter([search, AIMessage("ответ")]))
+
+    async def run():
+        async with open_agent(model) as agent:
+            config = {"configurable": {"thread_id": "1"}}
+            return await ask(agent, "тест", config, time_limit=60)
+
+    calls = asyncio.run(run()).model_calls
+    assert [(c.input_tokens, c.output_tokens, c.has_tool_calls) for c in calls] == [
+        (100, 10, True),
+        (None, None, False),
+    ]
 
 
 def test_unreachable_model_is_unavailable():

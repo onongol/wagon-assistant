@@ -3,7 +3,7 @@ import uuid
 from langchain_core.messages import AIMessage, BaseMessage
 
 from app.agent import AgentError, AgentResult
-from app.monitoring.db.save import Answer
+from app.monitoring.db.save import Answer, LlmCall
 from app.search.citations import CitedAnswer
 from app.search.docs_tool import search_messages
 
@@ -47,4 +47,14 @@ def to_answer(
         unsupported_citations=len(cited.unsupported) if cited else 0,
         stop_reason=stop_reason,
         trace_id=trace_id,
+        llm_calls=tuple(
+            LlmCall(
+                step=step,
+                input_tokens=call.input_tokens,
+                output_tokens=call.output_tokens,
+                seconds=call.seconds,
+                has_tool_calls=call.has_tool_calls,
+            )
+            for step, call in enumerate(outcome.model_calls, start=1)
+        ),
     )

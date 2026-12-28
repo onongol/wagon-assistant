@@ -1,4 +1,5 @@
 import uuid
+from dataclasses import replace
 
 import psycopg
 import pytest
@@ -9,6 +10,7 @@ from app.monitoring.db.load import StoredAnswer, load_answer, unjudged_answer_id
 from app.monitoring.db.save import (
     Answer,
     AnswerNotFoundError,
+    LlmCall,
     save_answer,
     save_feedback,
     save_relevance,
@@ -22,7 +24,7 @@ def tables(settings):
     create_table(settings)
     yield
     with connect(settings) as conn:
-        conn.execute("DROP TABLE IF EXISTS feedback, answers")
+        conn.execute("DROP TABLE IF EXISTS feedback, llm_calls, answers")
 
 
 def make_answer(
@@ -221,3 +223,19 @@ def test_unjudged_answer_ids_skips_judged_ones(settings):
 def test_unjudged_answer_ids_skips_turns_without_an_answer(settings):
     save_answer(settings, make_answer(answer=None, stop_reason="timeout"))
     assert unjudged_answer_ids(settings) == []
+
+
+@pytest.mark.usefixtures("tables")
+def test_save_answer_stores_its_model_calls(settings):
+    calls = (LlmCall(1, 100, 10, 1.5, True), LlmCall(2, None, None, 60.0, None))
+    answer = replace(make_answer(), llm_calls=calls)
+    save_answer(settings, answer)
+    with connect(settings) as conn:
+        rows = conn.execute(
+            "SELECT answer_id, step, input_tokens, output_tokens, seconds, "
+            "has_tool_calls FROM llm_calls ORDER BY step"
+        ).fetchall()
+    assert rows == [
+        (answer.id, 1, 100, 10, 1.5, True),
+        (answer.id, 2, None, None, 60.0, None),
+    ]

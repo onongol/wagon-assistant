@@ -25,7 +25,7 @@ flowchart LR
 2. The agent calls the `search_docs` tool, at most three times per question. The tool runs in a separate process, an MCP server that starts together with the API.
 3. The search takes the 20 best chunks by meaning (embeddings) and the 20 best by words (BM25), merges the two lists by rank (RRF) and returns 5. If the query names a clause («п. 2.8.3»), chunks with that clause come first.
 4. The model refers to chunks by number, and the code replaces the numbers with the document and page. A number that was not in the search results of this chat, or a reference the model wrote by hand, is marked «(источник не подтверждён)» ("source not confirmed").
-5. The answer is saved to the `answers` table, its id goes to the queue, and the user gets the answer without waiting for the judge.
+5. The answer is saved to the `answers` table and each model call of the turn to `llm_calls`, its id goes to the queue, and the user gets the answer without waiting for the judge.
 
 The terminal chat (`make chat`) uses the same agent but does not save or evaluate answers.
 
@@ -44,7 +44,7 @@ Docling parses the PDF, the text is split into chunks of up to 384 tokens along 
 | `indexing/` | index updates: what to add, replace and delete |
 | `db/` | Postgres connection and index tables |
 | `worker/` | Celery queue and tasks: ingestion and the judge |
-| `monitoring/` | the judge, answer and feedback tables |
+| `monitoring/` | the judge, the answer, model call and feedback tables |
 | `tracing/` | Langfuse tracing |
 | `evaluation/` | evaluation of search and answers on test questions |
 | `llm/` | settings, model provider selection |

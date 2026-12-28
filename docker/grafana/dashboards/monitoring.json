@@ -233,6 +233,38 @@
           "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE answer IS NULL) / nullif(count(*), 0) AS \"Без ответа\" FROM answers WHERE $__timeFilter(created_at) AND model_calls IS NOT NULL"
         }
       ]
+    },
+    {
+      "id": 11,
+      "type": "barchart",
+      "title": "На что уходит время ответа",
+      "description": "Последние 30 ходов: вызовы модели с запросом поиска, вызов с ответом, прерванный вызов и всё остальное время хода",
+      "gridPos": {"x": 0, "y": 40, "w": 24, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+      "options": {
+        "xField": "Время",
+        "stacking": "normal",
+        "showValue": "never",
+        "xTickLabelSpacing": 100,
+        "legend": {"displayMode": "list", "placement": "bottom", "showLegend": true},
+        "tooltip": {"mode": "multi"}
+      },
+      "fieldConfig": {
+        "defaults": {"unit": "s", "decimals": 1},
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "Прерванный вызов"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]}
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-postgresql-datasource", "uid": "wagon-postgres"},
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT * FROM (SELECT a.created_at AS \"Время\", sum(c.seconds) FILTER (WHERE c.has_tool_calls) AS \"Решение о поиске\", sum(c.seconds) FILTER (WHERE NOT c.has_tool_calls) AS \"Ответ\", sum(c.seconds) FILTER (WHERE c.has_tool_calls IS NULL) AS \"Прерванный вызов\", greatest(a.response_time - sum(c.seconds), 0) AS \"Поиск и прочее\" FROM answers a JOIN llm_calls c ON c.answer_id = a.id WHERE $__timeFilter(a.created_at) GROUP BY a.id ORDER BY a.created_at DESC LIMIT 30) AS turns ORDER BY 1"
+        }
+      ]
     }
   ]
 }

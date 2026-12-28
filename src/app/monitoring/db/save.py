@@ -12,6 +12,15 @@ class AnswerNotFoundError(Exception):
 
 
 @dataclass(frozen=True)
+class LlmCall:
+    step: int
+    input_tokens: int | None
+    output_tokens: int | None
+    seconds: float
+    has_tool_calls: bool | None
+
+
+@dataclass(frozen=True)
 class Answer:
     id: UUID
     thread_id: str
@@ -27,6 +36,7 @@ class Answer:
     unsupported_citations: int
     stop_reason: str | None
     trace_id: str | None
+    llm_calls: tuple[LlmCall, ...] = ()
 
 
 def save_answer(settings: DatabaseSettings, answer: Answer) -> None:
@@ -46,6 +56,18 @@ def save_answer(settings: DatabaseSettings, answer: Answer) -> None:
             )
             """,
             asdict(answer),
+        )
+        conn.cursor().executemany(
+            """
+            INSERT INTO llm_calls (
+                answer_id, step, input_tokens, output_tokens, seconds, has_tool_calls
+            )
+            VALUES (
+                %(answer_id)s, %(step)s, %(input_tokens)s, %(output_tokens)s,
+                %(seconds)s, %(has_tool_calls)s
+            )
+            """,
+            [{"answer_id": answer.id, **asdict(call)} for call in answer.llm_calls],
         )
 
 
