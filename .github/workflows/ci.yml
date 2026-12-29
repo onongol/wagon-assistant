@@ -22,8 +22,47 @@ jobs:
       - run: uv run ruff format --check src tests
       - run: uv run pytest
 
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # Test values, not secrets; Compose requires all of them even to start only db.
+      POSTGRES_PASSWORD: test
+      REDIS_PASSWORD: test
+      GRAFANA_ADMIN_PASSWORD: test
+      GOOGLE_API_KEY: ""
+      JUDGE_GOOGLE_API_KEY: ""
+      LANGFUSE_PUBLIC_KEY: ""
+      LANGFUSE_SECRET_KEY: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          enable-cache: true
+          cache-suffix: integration
+      - run: uv sync --locked --no-group ingest
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: echo "DB_IMAGE=ghcr.io/${GITHUB_REPOSITORY}-db:${{ hashFiles('docker/postgres/**') }}" >> "$GITHUB_ENV"
+      # Build only if there is no image for this Dockerfile yet. Pull requests from forks cannot push.
+      - run: |
+          docker pull "$DB_IMAGE" || {
+            docker compose build db
+            docker compose push db || echo "::warning::could not push $DB_IMAGE"
+          }
+      - run: docker compose up -d --wait db
+      - run: uv run --no-sync pytest tests/integration -m integration
+      - if: failure()
+        run: docker compose logs db
+
   image:
-    needs: checks
+    needs: [checks, integration]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20

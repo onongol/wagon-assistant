@@ -200,6 +200,8 @@ uv run pytest -m integration   # needs the database: make db
 uv run pytest -m eval          # quality thresholds: needs the database with documents and the models from .env
 ```
 
+CI runs the linters, the unit tests and the integration tests on every pull request and on every push to `main`. The application image is published only after they pass.
+
 `pytest -m eval` takes about 12 minutes on `qwen3.5:9b` (M4, 16 GB) and is run only locally, before merging branches that change the search, prompt, chunking or models. It checks:
 
 - `hit@5` of the hybrid search on all questions with a reference page: at least 95% of the baseline in `eval/baseline/`;

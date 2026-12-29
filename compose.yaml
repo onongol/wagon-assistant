@@ -54,6 +54,7 @@ x-app: &app
 
 services:
   db:
+    image: ${DB_IMAGE:-wagon-assistant-db}
     build: docker/postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-wagon_assistant}
