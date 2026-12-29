@@ -1,6 +1,7 @@
 import asyncio
 import itertools
 
+import httpx
 import pytest
 from google.genai.errors import ClientError
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -132,6 +133,8 @@ def gemini_rate_limit():
     ("error", "expected"),
     [
         (ConnectionError("Failed to connect to Ollama"), ModelUnavailable),
+        (httpx.ReadError("connection reset"), ModelUnavailable),
+        (httpx.RemoteProtocolError("peer closed"), ModelUnavailable),
         (ResponseError("too many requests", 429), ModelUnavailable),
         (ResponseError("overloaded", 503), ModelUnavailable),
         (gemini_rate_limit(), ModelUnavailable),

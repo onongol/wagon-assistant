@@ -2,7 +2,12 @@ import httpx
 from google.genai.errors import APIError
 from ollama import ResponseError
 
-NETWORK_ERRORS = (ConnectionError, httpx.ConnectError, httpx.TimeoutException)
+NETWORK_ERRORS = (
+    ConnectionError,
+    httpx.NetworkError,
+    httpx.RemoteProtocolError,
+    httpx.TimeoutException,
+)
 TEMPORARY_STATUSES = {408, 429, 500, 502, 503, 504}
 
 
