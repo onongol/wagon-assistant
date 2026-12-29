@@ -145,7 +145,8 @@ def test_retries_connection_errors_for_about_half_an_hour():
     task = judge_task.judge_answer
     assert set(task.autoretry_for) == {
         ConnectionError,
-        httpx.ConnectError,
+        httpx.NetworkError,
+        httpx.RemoteProtocolError,
         httpx.TimeoutException,
         psycopg.OperationalError,
         TemporaryModelError,

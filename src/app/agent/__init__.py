@@ -2,6 +2,7 @@ from app.agent.build import MAX_SEARCHES, MAX_STEPS, build_agent, open_agent
 from app.agent.call import AgentResult, ask, current_turn
 from app.agent.errors import (
     AgentError,
+    AgentFailed,
     AgentTimeout,
     ModelUnavailable,
     StepLimitExceeded,
@@ -15,6 +16,7 @@ __all__ = [
     "MAX_STEPS",
     "SYSTEM_PROMPT",
     "AgentError",
+    "AgentFailed",
     "AgentResult",
     "AgentTimeout",
     "ModelCall",

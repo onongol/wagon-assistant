@@ -6,7 +6,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import Runnable
 from langgraph.graph.state import CompiledStateGraph
 
-from app.agent import ask, open_agent
+from app.agent import AgentError, ask, open_agent
 from app.evaluation.questions import NoAnswerQuestion, Question
 from app.evaluation.rag.checks import check_answer, search_results
 from app.evaluation.rag.report import Row, csv_writer, flat
@@ -41,6 +41,9 @@ async def evaluate_one(
             return row
         evaluation = await aevaluate_answer(judge, question.question, cited.text)
         row.relevance, row.explanation = evaluation.relevance, evaluation.explanation
+    except AgentError as error:
+        cause = error.__cause__
+        row.error = f"{type(error).__name__}: {type(cause).__name__}: {cause}"
     except Exception as error:
         row.error = f"{type(error).__name__}: {error}"
 

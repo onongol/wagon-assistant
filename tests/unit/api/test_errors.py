@@ -2,13 +2,24 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.agent import AgentError, AgentTimeout, ModelUnavailable, StepLimitExceeded
+from app.agent import (
+    AgentError,
+    AgentFailed,
+    AgentTimeout,
+    ModelUnavailable,
+    StepLimitExceeded,
+)
 from app.api.errors import AGENT_ERROR_STATUS, agent_error
 
 
 @pytest.mark.parametrize(
     ("error", "status_code"),
-    [(StepLimitExceeded, 500), (AgentTimeout, 504), (ModelUnavailable, 503)],
+    [
+        (StepLimitExceeded, 500),
+        (AgentTimeout, 504),
+        (ModelUnavailable, 503),
+        (AgentFailed, 500),
+    ],
 )
 def test_agent_error_becomes_http_status(error, status_code):
     app = FastAPI(exception_handlers={AgentError: agent_error})
