@@ -42,11 +42,15 @@ async def ask(
 ) -> AgentResult:
     """Ask the agent one question in the thread from `config`.
 
-    `messages` are the messages of this turn, after the question. The answer is
-    the last of them, cited against the whole thread.
-    Raises `AgentTimeout` after `time_limit` seconds, `ModelUnavailable` when the
-    model cannot be reached and `StepLimitExceeded` on the step limit.
-    The error carries the messages, model calls and seconds of the unfinished turn.
+    The result has the messages of this turn, without the question, and its last
+    message as the answer, cited against the whole thread.
+
+    Raises an `AgentError` with the messages, model calls and seconds of the
+    unfinished turn:
+    - `AgentTimeout`: the turn took longer than `time_limit` seconds;
+    - `ModelUnavailable`: the model cannot be reached or is overloaded;
+    - `StepLimitExceeded`: the agent reached its step limit;
+    - `AgentFailed`: the agent failed for any other reason.
     """
     recorder = ModelCallRecorder()
     recorded = merge_configs(config, {"callbacks": [recorder]})

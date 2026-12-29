@@ -2,12 +2,20 @@ import asyncio
 import itertools
 
 import pytest
+from google.genai.errors import ClientError
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_google_genai.chat_models import GoogleRateLimitError
+from ollama import ResponseError
 
 from app.agent.build import open_agent
 from app.agent.call import ask, current_turn
-from app.agent.errors import AgentTimeout, ModelUnavailable, StepLimitExceeded
+from app.agent.errors import (
+    AgentFailed,
+    AgentTimeout,
+    ModelUnavailable,
+    StepLimitExceeded,
+)
 
 
 def exchange(question, answer, call_id):
@@ -43,9 +51,11 @@ class HangingModel(LoopingModel):
         await asyncio.sleep(3600)
 
 
-class UnreachableModel(LoopingModel):
+class FailingModel(LoopingModel):
+    error: Exception
+
     async def _agenerate(self, *args, **kwargs):
-        raise ConnectionError("Failed to connect to Ollama")
+        raise self.error
 
 
 def endless_searches():
@@ -112,5 +122,32 @@ def test_every_model_call_is_recorded_in_order():
     ]
 
 
-def test_unreachable_model_is_unavailable():
-    assert_ask_raises(UnreachableModel(messages=iter([])), ModelUnavailable)
+def gemini_rate_limit():
+    error = GoogleRateLimitError("quota exceeded")
+    error.__cause__ = ClientError(429, {"error": {"message": "quota exceeded"}})
+    return error
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (ConnectionError("Failed to connect to Ollama"), ModelUnavailable),
+        (ResponseError("too many requests", 429), ModelUnavailable),
+        (ResponseError("overloaded", 503), ModelUnavailable),
+        (gemini_rate_limit(), ModelUnavailable),
+        (ResponseError("model not found", 404), AgentFailed),
+        (KeyError("bug"), AgentFailed),
+    ],
+)
+def test_model_error_becomes_agent_error(error, expected):
+    raised = assert_ask_raises(FailingModel(messages=iter([]), error=error), expected)
+    assert raised.__cause__ is error
+    assert len(raised.model_calls) == 1
+
+
+def test_unexpected_error_is_logged_with_traceback(caplog):
+    error = KeyError("bug")
+    assert_ask_raises(FailingModel(messages=iter([]), error=error), AgentFailed)
+    [record] = [r for r in caplog.records if r.name == "app.agent.errors"]
+    assert record.levelname == "ERROR"
+    assert record.exc_info[1] is error
